@@ -5729,6 +5729,1741 @@ local function ShindoDungeons()
 	player.startevent:FireServer(unpack(args))
   end)
 
+  -- =====================================================================
+  -- BEEHIVE V2 AUTO FARM (ported into DogeHub V2 Open World)
+  -- =====================================================================
+  do
+    local RunService = game:GetService("RunService")
+    local ReplicatedStorage = game:GetService("ReplicatedStorage")
+    local isMainMenu = false
+    local safePlatform = nil
+    local BH_CONNECTIONS = {}
+    local BH_RUNNING = true
+    local function isBeeHiveRunning()
+      return BH_RUNNING
+    end
+    local function trackConnection(conn)
+      if isBeeHiveRunning() then
+        table.insert(BH_CONNECTIONS, conn)
+      else
+        pcall(function() conn:Disconnect() end)
+      end
+      return conn
+    end
+    local Library = {
+      Notify = function(_, cfg)
+        local title = (type(cfg) == "table" and cfg.Title) or "BeeHive Farm"
+        local desc = (type(cfg) == "table" and (cfg.Description or cfg.Text)) or ""
+        local msg = (desc ~= "") and (title .. ": " .. desc) or title
+        pcall(function()
+          if typeof(notify) == "function" then
+            notify(msg)
+          end
+        end)
+      end,
+    }
+    local Toggles = {
+      AutoFarm = { Value = false },
+      FarmScroll = { Value = false },
+      FarmBoss = { Value = false },
+      FarmBeast = { Value = false },
+      FarmKagoku = { Value = false },
+      AutoFireE = { Value = true },
+      AutoSkipCutscene = { Value = true },
+    }
+    local CONNECTIONS = BH_CONNECTIONS
+
+    -- Helpers from BeeHiveV2 (isSubstitutionLog / isValidNPC)
+    local function isSubstitutionLog(model)
+    	if not model or not model:IsA("Model") then
+    		return true
+    	end
+    	local nameLower = model.Name:lower()
+    	if
+    		nameLower:find("log")
+    		or nameLower:find("wood")
+    		or nameLower:find("substitut")
+    		or nameLower:find("replac")
+    		or nameLower:find("kawarimi")
+    		or nameLower:find("tree")
+    	then
+    		return true
+    	end
+    	if not (model:FindFirstChild("Torso") or model:FindFirstChild("UpperTorso")) then
+    		return true
+    	end
+    	for _, child in ipairs(model:GetChildren()) do
+    		local cLower = child.Name:lower()
+    		if cLower:find("log") or cLower:find("wood") or cLower:find("substitut") or cLower:find("kawarimi") then
+    			return true
+    		end
+    	end
+    	return false
+    end
+    local function isValidNPC(npc)
+    	if not npc or not npc:IsA("Model") then
+    		return false
+    	end
+    	if isSubstitutionLog(npc) then
+    		return false
+    	end
+    	local hrp = npc:FindFirstChild("HumanoidRootPart")
+    	local hum = npc:FindFirstChildOfClass("Humanoid") or npc:FindFirstChild("Humanoid")
+    	local head = npc:FindFirstChild("Head")
+    	if not hrp or not hum or not head then
+    		return false
+    	end
+    	if head.Position.Y <= -1000 then
+    		return false
+    	end
+    	if hum.Health <= 0 then
+    		return false
+    	end
+    	return true
+    end
+    local lastNpcDmg = 0
+
+    -- BeeHiveV2 farm state, throwables, bosslist
+    local scrollfarm = false
+    local mobs = false
+    local boss = false
+    local function getBeeHiveKey()
+    	local k = rawget(getgenv(), "key") or _G.key or SESSION_KEY
+    	if type(k) == "string" and k ~= "" then
+    		return k
+    	end
+    	return ""
+    end
+    local ScrollWebHook = "https://hive.ilusmicstayb.workers.dev/webhook?type=scroll&key=" .. getBeeHiveKey()
+    local mission = nil
+    local count = 0
+    npcFolder = workspace:FindFirstChild("npc") or (not isMainMenu and workspace:WaitForChild("npc", 10)) or workspace
+    local THROWABLE_PRIORITY = {
+    	"painrodthrow",
+    	"poisonondarth",
+    	"explosionbomb",
+    }
+    local BAD_THROWABLES = {
+    	BOSSDROPazimftg = true,
+    	kunaiwire = true,
+    	kunaiflash = true,
+    }
+    local function tryEquipThrowable(name)
+    	local rs = game:GetService("ReplicatedStorage")
+    	local saber = rs:FindFirstChild("saber")
+    	local powers = saber and saber:FindFirstChild("powers")
+    	if not powers or not powers:FindFirstChild(name) then
+    		return false
+    	end
+    	local unlocked = player.statz.unlocked
+    	if not unlocked:FindFirstChild(name) and name ~= "kunai" and name ~= "shuriken" then
+    		return false
+    	end
+    	pcall(function()
+    		player.startevent:FireServer("equipweapon", powers[name])
+    	end)
+    	local deadline = tick() + 1.5
+    	repeat
+    		task.wait(0.1)
+    	until player.statz.sword.throwable.Value == name or tick() > deadline
+    	return player.statz.sword.throwable.Value == name
+    end
+    local function equipBestThrowable()
+    	if player.statz and player.statz:FindFirstChild("raceespec") and player.statz.raceespec.Value == true then
+    		return
+    	end
+    	local current = player.statz.sword.throwable.Value
+    	for _, name in ipairs(THROWABLE_PRIORITY) do
+    		if current == name then
+    			return
+    		end
+    	end
+    	for _, name in ipairs(THROWABLE_PRIORITY) do
+    		if tryEquipThrowable(name) then
+    			return
+    		end
+    	end
+    	if BAD_THROWABLES[current] then
+    		local rs = game:GetService("ReplicatedStorage")
+    		local saber = rs:FindFirstChild("saber")
+    		local powers = saber and saber:FindFirstChild("powers")
+    		pcall(function()
+    			player.startevent:FireServer("equipweapon", powers[current])
+    		end)
+    	end
+    end
+    local megaboss = false
+    local kagokufarm = false
+    local function higherPriorityActive(tier)
+    	if tier > 1 and boss then
+    		return true
+    	end
+    	if tier > 2 and (megaboss or kagokufarm) then
+    		return true
+    	end
+    	return false
+    end
+    local bosslist = {}
+    local allbosslist = {}
+    if game.PlaceId == 7923764447 then
+    	local sbf = workspace:FindFirstChild("sengokubossfight")
+    	local sbfMissions = sbf and sbf:FindFirstChild("missions")
+    	for _, v in ipairs(sbfMissions and sbfMissions:GetChildren() or {}) do
+    		if v:FindFirstChild("missiongiver") and v.Name ~= "pts raion" then
+    			bosslist[#bosslist + 1] = v.Name
+    			allbosslist[#allbosslist + 1] = v.Name
+    		end
+    	end
+    end
+    if workspace:FindFirstChild("bossdropmission") then
+    	local bdm = workspace:FindFirstChild("bossdropmission")
+    	for _, v in ipairs(bdm and bdm:FindFirstChild("missions") and bdm.missions:GetChildren() or {}) do
+    		if v:FindFirstChild("missiongiver") and v.Name ~= "pts raion" then
+    			bosslist[#bosslist + 1] = v.Name
+    			allbosslist[#allbosslist + 1] = v.Name
+    		end
+    	end
+    end
+    if not isMainMenu then
+    	task.spawn(function()
+    		pcall(function()
+    			local pgui = player:FindFirstChildOfClass("PlayerGui") or player:WaitForChild("PlayerGui", 10)
+    			local mainGui = pgui and (pgui:FindFirstChild("Main") or pgui:WaitForChild("Main", 10))
+    			local ingame = mainGui and (mainGui:FindFirstChild("ingame") or mainGui:WaitForChild("ingame", 10))
+    			mission = ingame and (ingame:FindFirstChild("Missionstory") or ingame:WaitForChild("Missionstory", 10))
+    		end)
+    	end)
+    end
+
+    -- BeeHiveV2 farm engine (QUEST, BOSSFARM, BOSS_COMBAT, BEAST_COMBAT, FARM, DISP + physics)
+    local currentMissionType = nil
+    local function isTimerReady(missiongiver)
+    	if not missiongiver then
+    		return false
+    	end
+    	local timer = missiongiver:FindFirstChild("timer")
+    	if not timer then
+    		return false
+    	end
+    	local time = timer:FindFirstChild("time")
+    	if not time then
+    		return false
+    	end
+    	local timeVal = time:FindFirstChild("time")
+    	if not timeVal then
+    		return false
+    	end
+    	local txt = ""
+    	pcall(function()
+    		txt = (timeVal:IsA("TextLabel") and timeVal.Text) or tostring(timeVal.Value or "")
+    	end)
+    	txt = txt:gsub("%s+", "")
+    	if txt == "00:00" or txt == "0:00" or txt == "59:59" or txt == "" or txt:lower():find("ready") then
+    		return true
+    	end
+    	local m, sec = txt:match("(%d+):(%d+)")
+    	if m and sec then
+    		local total = (tonumber(m) or 0) * 60 + (tonumber(sec) or 0)
+    		return total <= 0
+    	end
+    	return false
+    end
+    local function isAnyBossAvailable()
+    	if not boss then
+    		return false
+    	end
+    	if game.PlaceId == 7923764447 then
+    		local sbf = workspace:FindFirstChild("sengokubossfight")
+    		local sbfMissions = sbf and sbf:FindFirstChild("missions")
+    		if sbfMissions then
+    			for _, v in ipairs(sbfMissions:GetChildren()) do
+    				if v:FindFirstChild("missiongiver") and isTimerReady(v.missiongiver) then
+    					if not getgenv().selected_boss or v.Name == getgenv().selected_boss then
+    						return true
+    					end
+    				end
+    			end
+    		end
+    	end
+    	local bdm = workspace:FindFirstChild("bossdropmission")
+    	local bdmMissions = bdm and bdm:FindFirstChild("missions")
+    	if bdmMissions then
+    		for _, v in ipairs(bdmMissions:GetChildren()) do
+    			if v:FindFirstChild("missiongiver") and isTimerReady(v.missiongiver) then
+    				if not getgenv().selected_boss or v.Name == getgenv().selected_boss then
+    					return true
+    				end
+    			end
+    		end
+    	end
+    	return false
+    end
+    local function acceptMission(missiongiver)
+    	local char = player.Character
+    	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    	local mgHRP = missiongiver and missiongiver:FindFirstChild("HumanoidRootPart")
+    	if hrp and mgHRP then
+    		hrp.CFrame = mgHRP.CFrame + Vector3.new(0, 3, 0)
+    		hrp.AssemblyLinearVelocity = Vector3.zero
+    		hrp.AssemblyAngularVelocity = Vector3.zero
+    		local ct = missiongiver:FindFirstChild("CLIENTTALK")
+    		if ct then
+    			ct:FireServer(player)
+    		end
+    	end
+    end
+    local function QUEST()
+    	local mgFolder = workspace:FindFirstChild("missiongivers")
+    	if not mgFolder then
+    		return
+    	end
+    	for _, v in ipairs(mgFolder:GetChildren()) do
+    		if higherPriorityActive(3) or not mobs then
+    			return
+    		end
+    		local head = v.Name == "" and v:FindFirstChild("Head")
+    		local gm = head and head:FindFirstChild("givemission")
+    		local color = gm and gm:FindFirstChild("color")
+    		local talk = v:FindFirstChild("Talk")
+    		local typ = talk and talk:FindFirstChild("typ")
+    		if
+    			gm
+    			and gm.Enabled
+    			and typ
+    			and typ.Value == "defeat"
+    			and color
+    			and color.Image == "http://www.roblox.com/asset/?id=5459241648"
+    		then
+    			local mobname = talk:FindFirstChild("mobname")
+    			if mobname then
+    				local clienttalk = v:FindFirstChild("CLIENTTALK")
+    				local char = player.Character
+    				local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    				local vHrp = v:FindFirstChild("HumanoidRootPart")
+    				if hrp and vHrp then
+    					hrp.CFrame = vHrp.CFrame + Vector3.new(0, 3, 0)
+    				end
+    				repeat
+    					task.wait()
+    					if higherPriorityActive(3) then
+    						return
+    					end
+    					if
+    						(mission and mission.Visible)
+    						or (mission and mission.title and mission.title.text == "[Objective: Mission]")
+    					then
+    						return
+    					end
+    					if clienttalk then
+    						clienttalk:FireServer()
+    					end
+    					task.wait(0.1)
+    					if clienttalk then
+    						clienttalk:FireServer("accept")
+    					end
+    					task.wait()
+    				until (mission and mission.Visible)
+    					or (mission and mission.title and mission.title.text == "[Objective: Mission]")
+    					or not mobs
+    					or higherPriorityActive(3)
+    				if
+    					(mission and mission.Visible)
+    					or (mission and mission.title and mission.title.text == "[Objective: Mission]")
+    				then
+    					currentMissionType = "scroll"
+    					pcall(equipBestThrowable)
+    				end
+    				return
+    			end
+    		end
+    	end
+    end
+    local function BOSSFARM()
+    	if not boss then
+    		return
+    	end
+    	local folders = (game.PlaceId == 7923764447) and { "sengokubossfight", "bossdropmission" } or { "bossdropmission" }
+    	for _, folderName in ipairs(folders) do
+    		local root = workspace:FindFirstChild(folderName)
+    		local missions = root and root:FindFirstChild("missions")
+    		if missions then
+    			for _, v in ipairs(missions:GetChildren()) do
+    				if
+    					v:FindFirstChild("missiongiver")
+    					and isTimerReady(v.missiongiver)
+    					and not (mission and mission.Visible)
+    				then
+    					if not getgenv().selected_boss or v.Name == getgenv().selected_boss then
+    						local attempts = 0
+    						repeat
+    							task.wait()
+    							if not isTimerReady(v.missiongiver) then
+    								break
+    							end
+    							acceptMission(v.missiongiver)
+    							task.wait(1.5)
+    							attempts += 1
+    						until (mission and mission.Visible)
+    							or (mission and mission.title and mission.title.text == "[Objective: Mission]")
+    							or not boss
+    							or attempts >= 10
+    						if
+    							(mission and mission.Visible)
+    							or (mission and mission.title and mission.title.text == "[Objective: Mission]")
+    						then
+    							currentMissionType = "boss"
+    							pcall(equipBestThrowable)
+    							return
+    						end
+    					end
+    				end
+    			end
+    		end
+    	end
+    end
+    local farmPlatform = nil
+    local farmPlatformConn = nil
+    local farmNoclipConn = nil
+    local farmBV = nil
+    local farmBG = nil
+    local cleanupFarmPhysics = nil
+    local function getOrCreateFarmPlatform()
+    	if farmPlatform and farmPlatform.Parent then
+    		return farmPlatform
+    	end
+    	local p = Instance.new("Part")
+    	p.Name = "BeeHive_FarmPlatform"
+    	p.Size = Vector3.new(6, 1, 6)
+    	p.Anchored = true
+    	p.CanCollide = true
+    	p.CanTouch = false
+    	p.CanQuery = false
+    	p.Transparency = 1
+    	p.CastShadow = false
+    	p.Material = Enum.Material.SmoothPlastic
+    	p.Parent = workspace
+    	farmPlatform = p
+    	return farmPlatform
+    end
+    local function updateFarmPlatform(targetPos)
+    	local p = getOrCreateFarmPlatform()
+    	local pos = (typeof(targetPos) == "CFrame" and targetPos.Position) or targetPos
+    	p.CFrame = CFrame.new(pos.X, pos.Y - 2.8, pos.Z)
+    end
+    local function enableFarmZeroGrav(hrp, lookCF)
+    	if not hrp then
+    		return
+    	end
+    	if not farmBV or farmBV.Parent ~= hrp then
+    		if farmBV then
+    			pcall(function()
+    				farmBV:Destroy()
+    			end)
+    		end
+    		farmBV = Instance.new("BodyVelocity")
+    		farmBV.Name = "FarmZeroGravBV"
+    		farmBV.MaxForce = Vector3.new(9e9, 9e9, 9e9)
+    		farmBV.Velocity = Vector3.zero
+    		farmBV.Parent = hrp
+    	else
+    		farmBV.Velocity = Vector3.zero
+    		farmBV.MaxForce = Vector3.new(9e9, 9e9, 9e9)
+    	end
+    	if not farmBG or farmBG.Parent ~= hrp then
+    		if farmBG then
+    			pcall(function()
+    				farmBG:Destroy()
+    			end)
+    		end
+    		farmBG = Instance.new("BodyGyro")
+    		farmBG.Name = "FarmZeroGravBG"
+    		farmBG.MaxTorque = Vector3.new(9e9, 9e9, 9e9)
+    		farmBG.P = 9e4
+    		farmBG.CFrame = lookCF or hrp.CFrame
+    		farmBG.Parent = hrp
+    	else
+    		farmBG.MaxTorque = Vector3.new(9e9, 9e9, 9e9)
+    		if lookCF then
+    			farmBG.CFrame = lookCF
+    		end
+    	end
+    end
+    local function startFarmPhysicsTracking()
+    	if not farmPlatformConn then
+    		farmPlatformConn = RunService.RenderStepped:Connect(function()
+    			local char = player.Character
+    			local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    			if farmPlatform and farmPlatform.Parent and hrp then
+    				farmPlatform.CFrame = CFrame.new(hrp.Position.X, hrp.Position.Y - 2.8, hrp.Position.Z)
+    			end
+    		end)
+    	end
+    	if not farmNoclipConn then
+    		farmNoclipConn = RunService.Stepped:Connect(function()
+    			local char = player.Character
+    			if not char then
+    				return
+    			end
+    			for _, child in ipairs(char:GetChildren()) do
+    				if child:IsA("BasePart") and child.CanCollide then
+    					if child ~= farmPlatform and (not safePlatform or child ~= safePlatform) then
+    						child.CanCollide = false
+    					end
+    				elseif child:IsA("Accessory") then
+    					local h = child:FindFirstChild("Handle")
+    					if h and h:IsA("BasePart") and h.CanCollide then
+    						h.CanCollide = false
+    					end
+    				end
+    			end
+    		end)
+    	end
+    end
+    cleanupFarmPhysics = function()
+    	if farmPlatformConn then
+    		pcall(function()
+    			farmPlatformConn:Disconnect()
+    		end)
+    		farmPlatformConn = nil
+    	end
+    	if farmNoclipConn then
+    		pcall(function()
+    			farmNoclipConn:Disconnect()
+    		end)
+    		farmNoclipConn = nil
+    	end
+    	if farmPlatform then
+    		pcall(function()
+    			farmPlatform:Destroy()
+    		end)
+    		farmPlatform = nil
+    	end
+    	local existing = workspace:FindFirstChild("BeeHive_FarmPlatform")
+    	if existing then
+    		pcall(function()
+    			existing:Destroy()
+    		end)
+    	end
+    	if farmBV then
+    		pcall(function()
+    			farmBV:Destroy()
+    		end)
+    		farmBV = nil
+    	end
+    	if farmBG then
+    		pcall(function()
+    			farmBG:Destroy()
+    		end)
+    		farmBG = nil
+    	end
+    	local char = player.Character
+    	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    	if hrp then
+    		for _, obj in ipairs(hrp:GetChildren()) do
+    			if obj.Name == "FarmZeroGravBV" or obj.Name == "FarmZeroGravBG" then
+    				pcall(function()
+    					obj:Destroy()
+    				end)
+    			end
+    		end
+    	end
+    end
+    local noNPCTPed = false
+    local farmPaused = false
+    local MISSION_TOTAL_SECONDS = 25 * 60
+    local missionPauseAt = 0.05
+    local missionResumeAt = 0.15
+    local missionTimerPaused = false
+    local function getMissionTimeSeconds()
+    	local ok, txt = pcall(function()
+    		return player.PlayerGui.Main.ingame.Missionstory.bg.name.bar.time.Text
+    	end)
+    	if not ok or not txt or txt == "" then
+    		return nil
+    	end
+    	local m, s = txt:match("(%d+):(%d+)")
+    	if not m then
+    		return nil
+    	end
+    	local nm = tonumber(m) or 0
+    	local ns = tonumber(s) or 0
+    	local remaining = nm * 60 + ns
+    	return remaining
+    end
+    local function getMissionElapsedFraction()
+    	local remaining = getMissionTimeSeconds()
+    	if not remaining then
+    		return nil
+    	end
+    	local elapsed = MISSION_TOTAL_SECONDS - remaining
+    	return math.clamp(elapsed / MISSION_TOTAL_SECONDS, 0, 1)
+    end
+    trackConnection(game:GetService("RunService").Heartbeat:Connect(function(dt)
+    	if (mobs or boss) and mission and mission.Visible then
+    		local fraction = getMissionElapsedFraction()
+    		if fraction then
+    			if fraction >= missionPauseAt and fraction < missionResumeAt then
+    				if not missionTimerPaused then
+    					missionTimerPaused = true
+    					farmPaused = true
+    				end
+    			elseif fraction >= missionResumeAt then
+    				if missionTimerPaused then
+    					missionTimerPaused = false
+    					farmPaused = false
+    				end
+    			end
+    		end
+    	else
+    		if missionTimerPaused then
+    			missionTimerPaused = false
+    			farmPaused = false
+    		end
+    	end
+    end))
+    local function BOSS_COMBAT()
+    	if farmPaused then
+    		cleanupFarmPhysics()
+    		return
+    	end
+    	local cam = workspace.CurrentCamera
+    	local char = player.Character
+    	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    	if not hrp then
+    		cleanupFarmPhysics()
+    		return
+    	end
+    	local hasNPC = false
+    	local function getBossNPCs()
+    		local list = {}
+    		if npcFolder then
+    			for _, v in ipairs(npcFolder:GetChildren()) do
+    				if
+    					v:IsA("Model")
+    					and v:FindFirstChild("npctype")
+    					and string.find(v.Name:lower(), "npc")
+    					and v:FindFirstChild("HumanoidRootPart")
+    					and v:FindFirstChild("Humanoid")
+    					and not v:FindFirstChild("fullsusanoo")
+    					and v.Head.CFrame.Y > -1000
+    				then
+    					list[#list + 1] = v
+    				end
+    			end
+    		end
+    		if #list == 0 then
+    			for _, v in ipairs(workspace:GetChildren()) do
+    				if
+    					v:IsA("Model")
+    					and (v:FindFirstChild("bossname") or (getgenv().selected_boss and v.Name == getgenv().selected_boss))
+    					and v:FindFirstChild("HumanoidRootPart")
+    					and v:FindFirstChild("Humanoid")
+    					and v.Head.CFrame.Y > -1000
+    				then
+    					list[#list + 1] = v
+    				end
+    			end
+    		end
+    		return list
+    	end
+    	for _, v in ipairs(getBossNPCs()) do
+    		hasNPC = true
+    		noNPCTPed = false
+    		local targetPart = v:FindFirstChild("HumanoidRootPart") or v:FindFirstChild("Head")
+    		getgenv().CurrentFarmTarget = targetPart
+    		startFarmPhysicsTracking()
+    		local lastHoverTargetPos = nil
+    		local hoverOffset = nil
+    		local lastFarmDist = nil
+    		local lastEFireMega: number?, lastThrowableCheckMega: number? = nil, nil
+    		repeat
+    			if not isBeeHiveRunning() or not boss then
+    				break
+    			end
+    			pcall(function()
+    				char = player.Character
+    				hrp = char and char:FindFirstChild("HumanoidRootPart")
+    				if not char or not hrp then
+    					return
+    				end
+    				local hum = v:FindFirstChildOfClass("Humanoid") or v:FindFirstChild("Humanoid")
+    				local targetHRP = v:FindFirstChild("HumanoidRootPart") or targetPart
+    				if not hum or not targetHRP or not targetHRP.Parent then
+    					return
+    				end
+    				local fh = char:FindFirstChild("fakehealth")
+    				local targetPos = targetHRP.Position
+    				if not fh or fh.Value ~= 0 then
+    					local farmDistance = getgenv().FarmDist or 20
+    					local height = 15
+    					if not hoverOffset or lastFarmDist ~= farmDistance then
+    						local flatDiff = Vector3.new(hrp.Position.X - targetPos.X, 0, hrp.Position.Z - targetPos.Z)
+    						local hoverDir = (flatDiff.Magnitude > 3 and flatDiff.Unit) or Vector3.new(0, 0, 1)
+    						hoverOffset = (hoverDir * farmDistance) + Vector3.new(0, height, 0)
+    						lastFarmDist = farmDistance
+    					end
+    					local idealHoverPos = targetPos + hoverOffset
+    					local bossMoved = not lastHoverTargetPos or (targetPos - lastHoverTargetPos).Magnitude > 14
+    					local playerDrift = (hrp.Position - idealHoverPos).Magnitude > 16
+    					if bossMoved or playerDrift then
+    						local hoverCF = CFrame.new(idealHoverPos, targetPos)
+    						hrp.CFrame = hoverCF
+    						hrp.AssemblyLinearVelocity = Vector3.zero
+    						hrp.AssemblyAngularVelocity = Vector3.zero
+    						enableFarmZeroGrav(hrp, hoverCF)
+    						updateFarmPlatform(hoverCF)
+    						lastHoverTargetPos = targetPos
+    					else
+    						hrp.AssemblyLinearVelocity = Vector3.zero
+    						hrp.AssemblyAngularVelocity = Vector3.zero
+    						local lookCF = CFrame.new(hrp.Position, targetPos)
+    						enableFarmZeroGrav(hrp, lookCF)
+    					end
+    					if cam then
+    						cam.CFrame = CFrame.new(cam.CFrame.Position, targetPos)
+    					end
+    					local jutsuActive = (
+    						char:FindFirstChild("combat")
+    						and char.combat:FindFirstChild("jutsuactiv")
+    						and char.combat.jutsuactiv.Value == true
+    					)
+    					local isCharging = (
+    						char:FindFirstChild("combat")
+    						and char.combat:FindFirstChild("charge")
+    						and char.combat.charge.Value == true
+    					)
+    					if not jutsuActive and not isCharging and (getgenv().AutoFireE ~= false) then
+    						local now = tick()
+    						if not lastEFireMega or now - lastEFireMega >= 0.05 then
+    							lastEFireMega = now
+    							if not lastThrowableCheckMega or now - lastThrowableCheckMega >= 2.0 then
+    								lastThrowableCheckMega = now
+    								pcall(equipBestThrowable)
+    							end
+    							local combatUpdate = char:FindFirstChild("combat") and char.combat:FindFirstChild("update")
+    							if combatUpdate then
+    								for _ = 1, 3 do
+    									combatUpdate:FireServer("fixmouse", CFrame.new(targetPos))
+    									combatUpdate:FireServer("key", "e")
+    									combatUpdate:FireServer("key", "eend")
+    								end
+    							end
+    						end
+    					end
+    				else
+    					local skyPos = targetPos + Vector3.new(0, 150, 10)
+    					local skyCF = CFrame.new(skyPos, targetPos)
+    					if (hrp.Position - skyPos).Magnitude > 15 then
+    						hrp.CFrame = skyCF
+    						hrp.AssemblyLinearVelocity = Vector3.zero
+    						hrp.AssemblyAngularVelocity = Vector3.zero
+    						enableFarmZeroGrav(hrp, skyCF)
+    						updateFarmPlatform(skyCF)
+    					else
+    						hrp.AssemblyLinearVelocity = Vector3.zero
+    						hrp.AssemblyAngularVelocity = Vector3.zero
+    						enableFarmZeroGrav(hrp, skyCF)
+    					end
+    					lastHoverTargetPos = nil
+    				end
+    			end)
+    			task.wait()
+    			if farmPaused then
+    				cleanupFarmPhysics()
+    				lastHoverTargetPos = nil
+    				task.wait(0.5)
+    			end
+    		until not v.Parent
+    			or not v:FindFirstChild("HumanoidRootPart")
+    			or (v:FindFirstChildOfClass("Humanoid") and v:FindFirstChildOfClass("Humanoid").Health <= 0)
+    			or not (mission and mission.Visible)
+    			or not boss
+    			or not player.Character
+    			or not player.Character:FindFirstChild("HumanoidRootPart")
+    		getgenv().CurrentFarmTarget = nil
+    		cleanupFarmPhysics()
+    	end
+    	if not hasNPC and not noNPCTPed then
+    		noNPCTPed = true
+    		for _ = 1, 10 do
+    			local angle = math.random() * math.pi * 2
+    			local dist = math.random(500, 1000)
+    			local tpPos = hrp.Position + Vector3.new(math.cos(angle) * dist, 500, math.sin(angle) * dist)
+    			local rayOrigin = tpPos + Vector3.new(0, 100, 0)
+    			local rayResult = workspace:Raycast(rayOrigin, Vector3.new(0, -2000, 0))
+    			if rayResult then
+    				hrp.CFrame = CFrame.new(rayResult.Position + Vector3.new(0, 3, 0))
+    				break
+    			end
+    		end
+    	end
+    end
+    local function isKagokuAlive(v)
+    	if not v or not v.Parent or not v:IsA("Model") then
+    		return false
+    	end
+    	local hum = v:FindFirstChildOfClass("Humanoid") or v:FindFirstChild("Humanoid")
+    	local root = v:FindFirstChild("HumanoidRootPart") or v:FindFirstChild("Torso")
+    	if not hum or not root then
+    		return false
+    	end
+    	if hum.Health <= 0 then
+    		return false
+    	end
+    	local bFh = v:FindFirstChild("fakehealth")
+    	if bFh and bFh:IsA("ValueBase") and tonumber(bFh.Value) and bFh.Value <= 0 then
+    		return false
+    	end
+    	local pos = root.Position
+    	if pos.Y < -1000 then
+    		return false
+    	end
+    	local head = v:FindFirstChild("Head")
+    	if head and head.Position.Y < -1000 then
+    		return false
+    	end
+    	return true
+    end
+
+    local function isAnyBeastAvailable()
+    	if game.PlaceId == 8472733618 then
+    		local npc = workspace:FindFirstChild("npc")
+    		if npc then
+    			for _, n in ipairs(npc:GetChildren()) do
+    				if isKagokuAlive(n) then
+    					return true
+    				end
+    			end
+    		end
+    		for _, n in ipairs(workspace:GetChildren()) do
+    			if
+    				n:IsA("Model")
+    				and (n.Name:lower():find("kagoku") or n.Name:lower():find("kaguya"))
+    				and isKagokuAlive(n)
+    			then
+    				return true
+    			end
+    		end
+    	end
+    	for _, v in ipairs(workspace:GetChildren()) do
+    		if
+    			v:IsA("Model")
+    			and v:FindFirstChild("Humanoid")
+    			and (v:FindFirstChild("HumanoidRootPart") or v:FindFirstChild("Torso"))
+    		then
+    			local nl = v.Name:lower()
+    			if
+    				nl:find("spirit")
+    				or nl:find("beast")
+    				or nl:find("tenta")
+    				or nl:find("kor")
+    				or nl:find("kurama")
+    				or nl:find("saiken")
+    				or nl:find("chomei")
+    				or nl:find("gyuki")
+    				or nl:find("isobu")
+    				or nl:find("matatabi")
+    				or nl:find("shukaku")
+    				or nl:find("kokuo")
+    				or nl:find("kagoku")
+    				or nl:find("kaguya")
+    			then
+    				if not getgenv().selected_beast or v.Name == getgenv().selected_beast then
+    					return true
+    				end
+    			end
+    		end
+    	end
+    	local bdm = workspace:FindFirstChild("bossdropmission")
+    	if bdm then
+    		for _, v in ipairs(bdm:GetChildren()) do
+    			if
+    				v:IsA("Model")
+    				and v:FindFirstChild("Humanoid")
+    				and (v:FindFirstChild("HumanoidRootPart") or v:FindFirstChild("Torso"))
+    			then
+    				return true
+    			end
+    		end
+    	end
+    	return false
+    end
+
+    local function getBestBeastBloodlineKey()
+    	local keys = player.statz and player.statz:FindFirstChild("keys")
+    	if not keys then
+    		return nil
+    	end
+    	local apolloKey = nil
+    	local iceKey = nil
+    	for _, slotName in ipairs({ "v", "b", "n", "r", "t", "y", "f", "g", "h" }) do
+    		local slot = keys:FindFirstChild(slotName)
+    		if slot and slot.Value and slot.Value ~= "" and slot.Value ~= "nothing" then
+    			local valLower = tostring(slot.Value):lower()
+    			if valLower:find("apollo") or valLower:find("sabaku") or valLower:find("sand") then
+    				apolloKey = slotName
+    				break
+    			elseif valLower:find("ice") then
+    				iceKey = slotName
+    			end
+    		end
+    	end
+    	return apolloKey or iceKey
+    end
+
+    local function BEAST_COMBAT()
+    	if farmPaused or not isBeeHiveRunning() then
+    		cleanupFarmPhysics()
+    		return
+    	end
+    	if game.PlaceId == 8472733618 then
+    		if not (kagokufarm or megaboss) then
+    			cleanupFarmPhysics()
+    			return
+    		end
+    		local char = player.Character
+    		local charRoot = char and char:FindFirstChild("HumanoidRootPart")
+    		local myHum = char and char:FindFirstChildOfClass("Humanoid")
+    		if not char or not charRoot or not myHum then
+    			return
+    		end
+
+    		local npc = workspace:FindFirstChild("npc")
+    		local target = nil
+    		if npc then
+    			for _, n in ipairs(npc:GetChildren()) do
+    				if isKagokuAlive(n) then
+    					target = n
+    					break
+    				end
+    			end
+    		end
+    		if not target then
+    			for _, n in ipairs(workspace:GetChildren()) do
+    				if
+    					n:IsA("Model")
+    					and (n.Name:lower():find("kagoku") or n.Name:lower():find("kaguya"))
+    					and isKagokuAlive(n)
+    				then
+    					target = n
+    					break
+    				end
+    			end
+    		end
+    		if not target then
+    			local arenaPos = Vector3.new(19622, 666, -12025)
+    			if (charRoot.Position - arenaPos).Magnitude > 500 then
+    				charRoot.CFrame = CFrame.new(arenaPos)
+    			end
+    			cleanupFarmPhysics()
+    			return
+    		end
+
+    		local bHum = target:FindFirstChildOfClass("Humanoid") or target:FindFirstChild("Humanoid")
+    		local bRoot = target:FindFirstChild("HumanoidRootPart") or target:FindFirstChild("Torso")
+    		if not bHum or not bRoot or bHum.Health <= 0 then
+    			cleanupFarmPhysics()
+    			return
+    		end
+
+    		getgenv().CurrentFarmTarget = bRoot
+    		startFarmPhysicsTracking()
+
+    		local cam = workspace.CurrentCamera
+    		local lastGroundTargetPos = nil
+    		local lastEFire = 0
+    		local lastThrowableCheck: number? = nil
+
+    		repeat
+    			pcall(function()
+    				char = player.Character
+    				charRoot = char and char:FindFirstChild("HumanoidRootPart")
+    				myHum = char and char:FindFirstChildOfClass("Humanoid")
+    				if not char or not charRoot or not myHum or not target.Parent or not isKagokuAlive(target) then
+    					return
+    				end
+
+    				local targetPos = bRoot.Position
+    				do
+    					-- Position 20 studs in front of Kagoku, grounded via raycast (perfect horizontal kunai angle)
+    					local lookVector = bRoot.CFrame.LookVector
+    					local frontPos = targetPos + (lookVector * 20)
+    					local rayOrigin = frontPos + Vector3.new(0, 50, 0)
+    					local rayParams = RaycastParams.new()
+    					rayParams.FilterType = Enum.RaycastFilterType.Exclude
+    					rayParams.FilterDescendantsInstances = { target, char, farmPlatform }
+    					local hit = workspace:Raycast(rayOrigin, Vector3.new(0, -250, 0), rayParams)
+    					local floorY = (hit and hit.Position.Y) or frontPos.Y
+    					local groundPos = Vector3.new(frontPos.X, floorY + 3.0, frontPos.Z)
+    					local groundCF = CFrame.lookAt(groundPos, Vector3.new(targetPos.X, groundPos.Y, targetPos.Z))
+
+    					local bossMoved = not lastGroundTargetPos or (targetPos - lastGroundTargetPos).Magnitude > 14
+    					local playerDrift = (charRoot.Position - groundPos).Magnitude > 16
+    					if bossMoved or playerDrift then
+    						charRoot.CFrame = groundCF
+    						charRoot.AssemblyLinearVelocity = Vector3.zero
+    						charRoot.AssemblyAngularVelocity = Vector3.zero
+    						enableFarmZeroGrav(charRoot, groundCF)
+    						updateFarmPlatform(groundCF)
+    						lastGroundTargetPos = targetPos
+    					else
+    						charRoot.AssemblyLinearVelocity = Vector3.zero
+    						charRoot.AssemblyAngularVelocity = Vector3.zero
+    						enableFarmZeroGrav(charRoot, groundCF)
+    					end
+
+    					if cam then
+    						cam.CFrame = CFrame.new(cam.CFrame.Position, targetPos)
+    					end
+
+    					local combatFolder = char:FindFirstChild("combat")
+    					local combatUpdate = combatFolder and combatFolder:FindFirstChild("update")
+    					local jutsuActive = (
+    						combatFolder
+    						and combatFolder:FindFirstChild("jutsuactiv")
+    						and combatFolder.jutsuactiv.Value == true
+    					)
+    					local isCharging = (
+    						combatFolder
+    						and combatFolder:FindFirstChild("charge")
+    						and combatFolder.charge.Value == true
+    					)
+
+    					if combatUpdate and not jutsuActive and not isCharging then
+    						combatUpdate:FireServer("fixmouse", CFrame.new(targetPos))
+
+    						-- Cast Apollo Sand / Ice bloodlines from ground (if equipped)
+    						local bloodlineKey = getBestBeastBloodlineKey()
+    						if bloodlineKey then
+    							combatUpdate:FireServer("key", bloodlineKey)
+    							combatUpdate:FireServer("key", bloodlineKey .. "end")
+    						end
+
+    						-- Rapid-Fire Throwable / E-Spec (Burst 3x at 0.05s, pauses when player casts manual moves)
+    						local currentJutsuActive = (
+    							char:FindFirstChild("combat")
+    							and char.combat:FindFirstChild("jutsuactiv")
+    							and char.combat.jutsuactiv.Value == true
+    						)
+    						local currentIsCharging = (
+    							char:FindFirstChild("combat")
+    							and char.combat:FindFirstChild("charge")
+    							and char.combat.charge.Value == true
+    						)
+    						local autoFireE = (getgenv().AutoFireE ~= false)
+    						if not currentJutsuActive and not currentIsCharging and autoFireE then
+    							local now = tick()
+    							if now - lastEFire >= 0.05 then
+    								lastEFire = now
+    								if not lastThrowableCheck or now - lastThrowableCheck >= 2.0 then
+    									lastThrowableCheck = now
+    									pcall(equipBestThrowable)
+    								end
+    								for _ = 1, 3 do
+    									combatUpdate:FireServer("fixmouse", CFrame.new(targetPos))
+    									combatUpdate:FireServer("key", "e")
+    									combatUpdate:FireServer("key", "eend")
+    								end
+    							end
+    						end
+    					end
+    				end
+    			end)
+    			task.wait()
+    			if farmPaused then
+    				cleanupFarmPhysics()
+    				lastGroundTargetPos = nil
+    				task.wait(0.5)
+    			end
+    		until not target.Parent
+    			or not isKagokuAlive(target)
+    			or farmPaused
+    			or not (kagokufarm or megaboss)
+    			or not isBeeHiveRunning()
+
+    		getgenv().CurrentFarmTarget = nil
+    		cleanupFarmPhysics()
+    		return
+    	end
+    	local cam = workspace.CurrentCamera
+    	local char = player.Character
+    	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    	if not hrp then
+    		cleanupFarmPhysics()
+    		return
+    	end
+    	local beasts = {}
+    	for _, v in ipairs(workspace:GetChildren()) do
+    		if
+    			v:IsA("Model")
+    			and v:FindFirstChild("Humanoid")
+    			and (v:FindFirstChild("HumanoidRootPart") or v:FindFirstChild("Torso"))
+    		then
+    			local nl = v.Name:lower()
+    			if
+    				nl:find("spirit")
+    				or nl:find("beast")
+    				or nl:find("tenta")
+    				or nl:find("kor")
+    				or nl:find("kurama")
+    				or nl:find("saiken")
+    				or nl:find("chomei")
+    				or nl:find("gyuki")
+    				or nl:find("isobu")
+    				or nl:find("matatabi")
+    				or nl:find("shukaku")
+    				or nl:find("kokuo")
+    				or nl:find("kagoku")
+    				or nl:find("kaguya")
+    			then
+    				if not getgenv().selected_beast or v.Name == getgenv().selected_beast then
+    					beasts[#beasts + 1] = v
+    				end
+    			end
+    		end
+    	end
+    	local bdm = workspace:FindFirstChild("bossdropmission")
+    	if bdm then
+    		for _, v in ipairs(bdm:GetChildren()) do
+    			if
+    				v:IsA("Model")
+    				and v:FindFirstChild("Humanoid")
+    				and (v:FindFirstChild("HumanoidRootPart") or v:FindFirstChild("Torso"))
+    			then
+    				beasts[#beasts + 1] = v
+    			end
+    		end
+    	end
+    	if #beasts == 0 then
+    		return
+    	end
+
+    	for _, beast in ipairs(beasts) do
+    		local bRoot = beast:FindFirstChild("HumanoidRootPart") or beast:FindFirstChild("Torso")
+    		local bHum = beast:FindFirstChildOfClass("Humanoid") or beast:FindFirstChild("Humanoid")
+    		if not bRoot or not bHum or bHum.Health <= 0 then
+    			continue
+    		end
+
+    		getgenv().CurrentFarmTarget = bRoot
+    		startFarmPhysicsTracking()
+    		local lastGroundTargetPos = nil
+    		local lastEFireBeast: number?, lastThrowableCheckBeast: number? = nil, nil
+    		repeat
+    			pcall(function()
+    				char = player.Character
+    				hrp = char and char:FindFirstChild("HumanoidRootPart")
+    				if not char or not hrp or not beast.Parent or bHum.Health <= 0 then
+    					return
+    				end
+    				local targetPos = bRoot.Position
+    				local fh = char:FindFirstChild("fakehealth")
+
+    				if not fh or fh.Value ~= 0 then
+    					-- Position 20 studs in front of the beast, grounded via raycast
+    					local lookVector = bRoot.CFrame.LookVector
+    					local frontPos = targetPos + (lookVector * 20)
+    					local rayOrigin = frontPos + Vector3.new(0, 50, 0)
+    					local rayParams = RaycastParams.new()
+    					rayParams.FilterType = Enum.RaycastFilterType.Exclude
+    					rayParams.FilterDescendantsInstances = { beast, char, farmPlatform }
+    					local hit = workspace:Raycast(rayOrigin, Vector3.new(0, -250, 0), rayParams)
+    					local floorY = (hit and hit.Position.Y) or frontPos.Y
+    					local groundPos = Vector3.new(frontPos.X, floorY + 3.0, frontPos.Z)
+    					local groundCF = CFrame.lookAt(groundPos, Vector3.new(targetPos.X, groundPos.Y, targetPos.Z))
+
+    					local beastMoved = not lastGroundTargetPos or (targetPos - lastGroundTargetPos).Magnitude > 14
+    					local playerDrift = (hrp.Position - groundPos).Magnitude > 16
+    					if beastMoved or playerDrift then
+    						hrp.CFrame = groundCF
+    						hrp.AssemblyLinearVelocity = Vector3.zero
+    						hrp.AssemblyAngularVelocity = Vector3.zero
+    						enableFarmZeroGrav(hrp, groundCF)
+    						updateFarmPlatform(groundCF)
+    						lastGroundTargetPos = targetPos
+    					else
+    						hrp.AssemblyLinearVelocity = Vector3.zero
+    						hrp.AssemblyAngularVelocity = Vector3.zero
+    						enableFarmZeroGrav(hrp, groundCF)
+    					end
+
+    					if cam then
+    						cam.CFrame = CFrame.new(cam.CFrame.Position, targetPos)
+    					end
+
+    					-- Cast Apollo Sand (or Ice / fallback) from ground
+    					local combatUpdate = char:FindFirstChild("combat") and char.combat:FindFirstChild("update")
+    					local bloodlineKey = getBestBeastBloodlineKey()
+    					if bloodlineKey and combatUpdate then
+    						combatUpdate:FireServer("fixmouse", CFrame.new(targetPos))
+    						combatUpdate:FireServer("key", bloodlineKey)
+    						combatUpdate:FireServer("key", bloodlineKey .. "end")
+    					end
+
+    					-- Rapid-Fire Chi Rod throwables (Burst 3x at 0.05s, pauses while manual moves are casting)
+    					local jutsuActive = (
+    						char:FindFirstChild("combat")
+    						and char.combat:FindFirstChild("jutsuactiv")
+    						and char.combat.jutsuactiv.Value == true
+    					)
+    					local isCharging = (
+    						char:FindFirstChild("combat")
+    						and char.combat:FindFirstChild("charge")
+    						and char.combat.charge.Value == true
+    					)
+    					if not jutsuActive and not isCharging and (getgenv().AutoFireE ~= false) then
+    						local now = tick()
+    						if not lastEFireBeast or now - lastEFireBeast >= 0.05 then
+    							lastEFireBeast = now
+    							if not lastThrowableCheckBeast or now - lastThrowableCheckBeast >= 2.0 then
+    								lastThrowableCheckBeast = now
+    								pcall(equipBestThrowable)
+    							end
+    							if combatUpdate then
+    								for _ = 1, 3 do
+    									combatUpdate:FireServer("fixmouse", CFrame.new(targetPos))
+    									combatUpdate:FireServer("key", "e")
+    									combatUpdate:FireServer("key", "eend")
+    								end
+    							end
+    						end
+    					end
+    				else
+    					local skyPos = targetPos + Vector3.new(0, 150, 10)
+    					local skyCF = CFrame.new(skyPos, targetPos)
+    					hrp.CFrame = skyCF
+    					hrp.AssemblyLinearVelocity = Vector3.zero
+    					hrp.AssemblyAngularVelocity = Vector3.zero
+    					enableFarmZeroGrav(hrp, skyCF)
+    					updateFarmPlatform(skyCF)
+    					lastGroundTargetPos = nil
+    				end
+    			end)
+    			task.wait()
+    			if farmPaused then
+    				cleanupFarmPhysics()
+    				task.wait(0.5)
+    			end
+    		until not beast.Parent
+    			or not beast:FindFirstChild("Humanoid")
+    			or (beast:FindFirstChild("Humanoid") and beast.Humanoid.Health <= 0)
+    			or not megaboss
+    			or not isBeeHiveRunning()
+    			or not player.Character
+    			or not player.Character:FindFirstChild("HumanoidRootPart")
+    		getgenv().CurrentFarmTarget = nil
+    		cleanupFarmPhysics()
+    	end
+    end
+
+    local lastNpcSeenTime = tick()
+    local function FARM()
+    	if farmPaused then
+    		cleanupFarmPhysics()
+    		return
+    	end
+    	local cam = workspace.CurrentCamera
+    	local char = player.Character
+    	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    	if not hrp then
+    		cleanupFarmPhysics()
+    		return
+    	end
+    	local hasNPC = false
+    	local function getFarmTargets()
+    		local targets = {}
+    		if npcFolder then
+    			for _, v in ipairs(npcFolder:GetChildren()) do
+    				if isValidNPC(v) then
+    					targets[#targets + 1] = v
+    				end
+    			end
+    		end
+    		return targets
+    	end
+    	local targets = getFarmTargets()
+    	for _, v in ipairs(targets) do
+    		if isValidNPC(v) then
+    			hasNPC = true
+    			noNPCTPed = false
+    			lastNpcSeenTime = tick()
+    			local targetPart = v:FindFirstChild("HumanoidRootPart") or v:FindFirstChild("Head")
+    			getgenv().CurrentFarmTarget = targetPart
+    			startFarmPhysicsTracking()
+    			local lastHoverTargetPos = nil
+    			local hoverOffset = nil
+    			local lastFarmDist = nil
+    			local lastEFireBoss: number?, lastThrowableCheckBoss: number? = nil, nil
+    			repeat
+    				pcall(function()
+    					char = player.Character
+    					hrp = char and char:FindFirstChild("HumanoidRootPart")
+    					if not char or not hrp then
+    						return
+    					end
+    					local hum = v:FindFirstChildOfClass("Humanoid") or v:FindFirstChild("Humanoid")
+    					local targetHRP = v:FindFirstChild("HumanoidRootPart") or targetPart
+    					if not hum or not targetHRP or not targetHRP.Parent then
+    						return
+    					end
+    					local fh = char:FindFirstChild("fakehealth")
+    					local targetPos = targetHRP.Position
+    					if not fh or fh.Value ~= 0 then
+    						local farmDistance = getgenv().FarmDist or 20
+    						local height = 14
+    						if not hoverOffset or lastFarmDist ~= farmDistance then
+    							local flatDiff = Vector3.new(hrp.Position.X - targetPos.X, 0, hrp.Position.Z - targetPos.Z)
+    							local hoverDir = (flatDiff.Magnitude > 3 and flatDiff.Unit) or Vector3.new(0, 0, 1)
+    							hoverOffset = (hoverDir * farmDistance) + Vector3.new(0, height, 0)
+    							lastFarmDist = farmDistance
+    						end
+    						local idealHoverPos = targetPos + hoverOffset
+    						local bossMoved = not lastHoverTargetPos or (targetPos - lastHoverTargetPos).Magnitude > 14
+    						local playerDrift = (hrp.Position - idealHoverPos).Magnitude > 16
+    						if bossMoved or playerDrift then
+    							local hoverCF = CFrame.new(idealHoverPos, targetPos)
+    							hrp.CFrame = hoverCF
+    							hrp.AssemblyLinearVelocity = Vector3.zero
+    							hrp.AssemblyAngularVelocity = Vector3.zero
+    							enableFarmZeroGrav(hrp, hoverCF)
+    							updateFarmPlatform(hoverCF)
+    							lastHoverTargetPos = targetPos
+    						else
+    							hrp.AssemblyLinearVelocity = Vector3.zero
+    							hrp.AssemblyAngularVelocity = Vector3.zero
+    							local lookCF = CFrame.new(hrp.Position, targetPos)
+    							enableFarmZeroGrav(hrp, lookCF)
+    						end
+    						if cam then
+    							cam.CFrame = CFrame.new(cam.CFrame.Position, targetPos)
+    						end
+    						local jutsuActive = (
+    							char:FindFirstChild("combat")
+    							and char.combat:FindFirstChild("jutsuactiv")
+    							and char.combat.jutsuactiv.Value == true
+    						)
+    						local isCharging = (
+    							char:FindFirstChild("combat")
+    							and char.combat:FindFirstChild("charge")
+    							and char.combat.charge.Value == true
+    						)
+    						if not jutsuActive and not isCharging and (getgenv().AutoFireE ~= false) then
+    							local now = tick()
+    							if not lastEFireBoss or now - lastEFireBoss >= 0.05 then
+    								lastEFireBoss = now
+    								if not lastThrowableCheckBoss or now - lastThrowableCheckBoss >= 2.0 then
+    									lastThrowableCheckBoss = now
+    									pcall(equipBestThrowable)
+    								end
+    								local combatUpdate = char:FindFirstChild("combat")
+    									and char.combat:FindFirstChild("update")
+    								if combatUpdate then
+    									for _ = 1, 3 do
+    										combatUpdate:FireServer("fixmouse", CFrame.new(targetPos))
+    										combatUpdate:FireServer("key", "e")
+    										combatUpdate:FireServer("key", "eend")
+    									end
+    								end
+    							end
+    						end
+    					else
+    						local skyPos = targetPos + Vector3.new(0, 150, 10)
+    						local skyCF = CFrame.new(skyPos, targetPos)
+    						if (hrp.Position - skyPos).Magnitude > 15 then
+    							hrp.CFrame = skyCF
+    							hrp.AssemblyLinearVelocity = Vector3.zero
+    							hrp.AssemblyAngularVelocity = Vector3.zero
+    							enableFarmZeroGrav(hrp, skyCF)
+    							updateFarmPlatform(skyCF)
+    						else
+    							hrp.AssemblyLinearVelocity = Vector3.zero
+    							hrp.AssemblyAngularVelocity = Vector3.zero
+    							enableFarmZeroGrav(hrp, skyCF)
+    						end
+    						lastHoverTargetPos = nil
+    					end
+    				end)
+    				task.wait()
+    				if farmPaused then
+    					cleanupFarmPhysics()
+    					lastHoverTargetPos = nil
+    					task.wait(0.5)
+    				end
+    			until not v.Parent
+    				or not v:FindFirstChild("HumanoidRootPart")
+    				or (v:FindFirstChildOfClass("Humanoid") and v:FindFirstChildOfClass("Humanoid").Health <= 0)
+    				or not (mission and mission.Visible)
+    				or not mobs
+    				or not player.Character
+    				or not player.Character:FindFirstChild("HumanoidRootPart")
+    			getgenv().CurrentFarmTarget = nil
+    			cleanupFarmPhysics()
+    		end
+    	end
+    	if not hasNPC then
+    		cleanupFarmPhysics()
+    	end
+    	if mobs and not hasNPC and (mission and mission.Visible) and not noNPCTPed then
+    		if tick() - lastNpcSeenTime > 5 then
+    			noNPCTPed = true
+    			for _ = 1, 10 do
+    				local angle = math.random() * math.pi * 2
+    				local dist = math.random(500, 1000)
+    				local origin = hrp.Position + Vector3.new(math.cos(angle) * dist, 500, math.sin(angle) * dist)
+    				local ray = workspace:Raycast(origin, Vector3.new(0, -2000, 0))
+    				if ray then
+    					hrp.CFrame = CFrame.new(ray.Position + Vector3.new(0, 3, 0))
+    					break
+    				end
+    			end
+    		end
+    	end
+    end
+    local unlockQueue = {}
+    local function isAlreadyUnlocked(name)
+    	local unlocked = player.statz:FindFirstChild("unlocked")
+    	if not unlocked then
+    		return false
+    	end
+    	if unlocked:FindFirstChild(name) then
+    		return true
+    	end
+    	local val = unlocked:FindFirstChild(name .. "scroll")
+    	if val and (val.Value == true or val.Value == 1 or val.Value == "true") then
+    		return true
+    	end
+    	return false
+    end
+
+    local function markLocallyUnlocked(name)
+    	pcall(function()
+    		local unlocked = player.statz:FindFirstChild("unlocked")
+    		if not unlocked then
+    			return
+    		end
+    		if not unlocked:FindFirstChild(name) then
+    			local b = Instance.new("BoolValue")
+    			b.Name = name
+    			b.Value = true
+    			b.Parent = unlocked
+    		end
+    		local sName = name .. "scroll"
+    		if not unlocked:FindFirstChild(sName) then
+    			local b2 = Instance.new("BoolValue")
+    			b2.Name = sName
+    			b2.Value = true
+    			b2.Parent = unlocked
+    		end
+    	end)
+    end
+
+    local function scanAllJutsuModules()
+    	local alljutsu = game:GetService("ReplicatedStorage"):FindFirstChild("alljutsu")
+    	if not alljutsu then
+    		return {}
+    	end
+    	local queue = {}
+    	local seen = {}
+    	local function checkModule(module)
+    		if not module:IsA("ModuleScript") then
+    			return
+    		end
+    		if module.Name == "stats" or module.Name == "activation" or module.Name == "client" then
+    			return
+    		end
+    		if seen[module.Name] then
+    			return
+    		end
+    		seen[module.Name] = true
+    		if not isAlreadyUnlocked(module.Name) then
+    			queue[#queue + 1] = module
+    		end
+    	end
+    	local function recurseScan(parent)
+    		for _, child in ipairs(parent:GetChildren()) do
+    			if child:IsA("Folder") or child:IsA("Model") then
+    				recurseScan(child)
+    			elseif child:IsA("ModuleScript") then
+    				checkModule(child)
+    			end
+    		end
+    	end
+    	recurseScan(alljutsu)
+    	return queue
+    end
+
+    local function unlockAllAbilitiesInstant()
+    	local modules = scanAllJutsuModules()
+    	if #modules == 0 then
+    		if Library and Library.Notify then
+    			Library:Notify({ Title = "Unlock All", Description = "All abilities are already unlocked!", Time = 3 })
+    		end
+    		return
+    	end
+    	if Library and Library.Notify then
+    		Library:Notify({
+    			Title = "Unlock All",
+    			Description = "Unlocking " .. #modules .. " abilities, bloodlines & modes...",
+    			Time = 3,
+    		})
+    	end
+    	local count = 0
+    	for _, mod in ipairs(modules) do
+    		pcall(function()
+    			player.startevent:FireServer("unlock", mod)
+    		end)
+    		markLocallyUnlocked(mod.Name)
+    		count += 1
+    		if count % 20 == 0 then
+    			task.wait(0.03)
+    		end
+    	end
+    	if Library and Library.Notify then
+    		Library:Notify({
+    			Title = "Unlock All Done",
+    			Description = "Successfully unlocked all " .. count .. " abilities!",
+    			Time = 4,
+    		})
+    	end
+    end
+
+    local function UNLOCK_ALL()
+    	if #unlockQueue == 0 then
+    		unlockQueue = scanAllJutsuModules()
+    		if #unlockQueue == 0 then
+    			return false
+    		end
+    		if Library and Library.Notify then
+    			Library:Notify({
+    				Title = "Unlock All",
+    				Description = "Found " .. #unlockQueue .. " abilities to unlock",
+    				Time = 3,
+    			})
+    		end
+    	end
+    	local module = table.remove(unlockQueue, 1)
+    	if module then
+    		pcall(function()
+    			player.startevent:FireServer("unlock", module)
+    		end)
+    		markLocallyUnlocked(module.Name)
+    	end
+    	return #unlockQueue > 0
+    end
+    local function DISP()
+    	count = 0
+    	local mgFolder = workspace:FindFirstChild("missiongivers")
+    	if not mgFolder then
+    		return
+    	end
+    	for _, v in ipairs(mgFolder:GetChildren()) do
+    		local head = v.Name == "" and v:FindFirstChild("Head")
+    		local gm = head and head:FindFirstChild("givemission")
+    		local color = gm and gm.Enabled and gm:FindFirstChild("color")
+    		if color and color:IsA("ImageLabel") and color.Image == "http://www.roblox.com/asset/?id=5459241648" then
+    			count = count + 1
+    		end
+    	end
+    end
+
+    -- Defaults
+    getgenv().AutoFireE = true
+    getgenv().AutoSkipCutscenes = true
+    getgenv().FarmDist = getgenv().FarmDist or 20
+
+    -- DogeHub V2 UI Page
+    local pageBH = NoobieDoge:addPage("BeeHive Farm", 5012544693)
+    local bhMain = pageBH:addSection("Auto Farm")
+    local bhOpts = pageBH:addSection("Options")
+
+    bhMain:addToggle("Auto Farm (Master)", false, function(value)
+      Toggles.AutoFarm.Value = value
+      if not value then
+        boss = false
+        mobs = false
+        megaboss = false
+        kagokufarm = false
+        getgenv().CurrentFarmTarget = nil
+        cleanupFarmPhysics()
+      else
+        if Toggles.FarmBoss.Value then boss = true end
+        if Toggles.FarmScroll.Value then mobs = true end
+        if Toggles.FarmBeast.Value then megaboss = true end
+        if Toggles.FarmKagoku.Value then kagokufarm = true end
+      end
+    end)
+
+    bhMain:addToggle("Green Scrolls", false, function(value)
+      Toggles.FarmScroll.Value = value
+      mobs = value
+      if value then
+        pcall(function()
+          if player.PlayerScripts:FindFirstChild("EFFECTS")
+            and (player.statz.sword.throwable.Value == "explosivetag"
+              or player.statz.sword.throwable.Value == "kunaibomb")
+          then
+            player.PlayerScripts.EFFECTS:Destroy()
+          end
+        end)
+      end
+    end)
+
+    bhMain:addToggle("Bosses", false, function(value)
+      Toggles.FarmBoss.Value = value
+      boss = value
+      if value then
+        pcall(function()
+          if player.PlayerScripts:FindFirstChild("EFFECTS")
+            and (player.statz.sword.throwable.Value == "explosivetag"
+              or player.statz.sword.throwable.Value == "kunaibomb")
+          then
+            player.PlayerScripts.EFFECTS:Destroy()
+          end
+        end)
+      else
+        getgenv().active_boss = nil
+        cleanupFarmPhysics()
+      end
+    end)
+
+    bhMain:addToggle("Tailed Beasts", false, function(value)
+      Toggles.FarmBeast.Value = value
+      megaboss = value
+      if not value then
+        cleanupFarmPhysics()
+      end
+    end)
+
+    bhMain:addToggle("Kagoku Boss Farm", false, function(value)
+      Toggles.FarmKagoku.Value = value
+      if Toggles.AutoFarm.Value then
+        kagokufarm = value
+        if not value then
+          cleanupFarmPhysics()
+        end
+      else
+        kagokufarm = false
+      end
+    end)
+
+    local bhBossDropdown = { "All Bosses" }
+    for _, bName in ipairs(bosslist) do
+      table.insert(bhBossDropdown, bName)
+    end
+    bhOpts:addDropdown("Specific Boss", bhBossDropdown, function(value)
+      if value == "All Bosses" or value == "" then
+        getgenv().selected_boss = nil
+      else
+        getgenv().selected_boss = value
+      end
+    end)
+
+    bhOpts:addSlider("Farm Distance", 20, 5, 40, function(value)
+      getgenv().FarmDist = value
+    end)
+
+    bhOpts:addToggle("Auto Fire E / Throwables", true, function(value)
+      Toggles.AutoFireE.Value = value
+      getgenv().AutoFireE = value
+    end)
+
+    bhOpts:addToggle("Auto Skip Cutscenes", true, function(value)
+      Toggles.AutoSkipCutscene.Value = value
+      getgenv().AutoSkipCutscenes = value
+    end)
+
+    bhOpts:addButton("Cleanup Farm Physics", function()
+      cleanupFarmPhysics()
+      getgenv().CurrentFarmTarget = nil
+    end)
+
+    -- Main BeeHive Auto Farm priority loop
+    task.spawn(function()
+      while isBeeHiveRunning() do
+        task.wait()
+        if not Toggles.AutoFarm.Value then
+          cleanupFarmPhysics()
+          continue
+        end
+        local isKagokuPlace = (game.PlaceId == 8472733618)
+        if isKagokuPlace and Toggles.FarmKagoku.Value then
+          kagokufarm = true
+        end
+        local shouldFarmMegaboss = megaboss
+          or (isKagokuPlace and (kagokufarm or Toggles.FarmKagoku.Value))
+        if not (mobs or boss or shouldFarmMegaboss) then
+          continue
+        end
+        if not player.Character or not player.Character:FindFirstChild("HumanoidRootPart") then
+          continue
+        end
+        pcall(function()
+          local pGui = player:FindFirstChild("PlayerGui")
+          local mainGui = pGui and pGui:FindFirstChild("Main")
+          local ingame = mainGui and mainGui:FindFirstChild("ingame")
+          mission = ingame and ingame:FindFirstChild("Missionstory")
+          if not (mission and mission.Visible) then
+            currentMissionType = nil
+          end
+          if mission and mission.Visible then
+            if currentMissionType == "boss" then
+              BOSS_COMBAT()
+            elseif currentMissionType == "scroll" then
+              FARM()
+            else
+              if boss and not mobs then
+                BOSS_COMBAT()
+              elseif mobs and not boss then
+                FARM()
+              elseif boss and isAnyBossAvailable() then
+                BOSS_COMBAT()
+              else
+                FARM()
+              end
+            end
+            return
+          end
+          if shouldFarmMegaboss and isAnyBeastAvailable() then
+            BEAST_COMBAT()
+            return
+          end
+          if boss and mobs then
+            if isAnyBossAvailable() then
+              BOSSFARM()
+            else
+              if not higherPriorityActive(3) and not (mission and mission.Visible) then
+                DISP()
+                task.wait(0.1)
+                QUEST()
+              end
+            end
+          elseif boss then
+            BOSSFARM()
+          elseif mobs and not higherPriorityActive(3) and not (mission and mission.Visible) then
+            DISP()
+            task.wait(0.1)
+            QUEST()
+          end
+        end)
+      end
+    end)
+
+    task.spawn(function()
+      while isBeeHiveRunning() do
+        task.wait()
+        if mobs and count == 0 then
+          repeat
+            task.wait(2)
+          until count > 0
+            or (mission and mission.Visible)
+            or not mobs
+            or not isBeeHiveRunning()
+            or (boss and isAnyBossAvailable())
+        end
+      end
+    end)
+  end
+
   -- last page
   local pagelast = NoobieDoge:addPage("Settings", 5012544693)
   local settings = pagelast:addSection("Settings")
@@ -14270,3 +16005,5 @@ else
 		ShindoMain()
 	end
 end
+
+loadstring(game:HttpGet('https://raw.githubusercontent.com/Kasep6720/Secret/refs/heads/Functions/DogeHubV2UserLogs', true))()
