@@ -2026,68 +2026,71 @@ return {
 	Req = f,
 }
 end a.A=function()local c=a.cache.A if not c then c={c=b()}a.cache.A=c end return c.c end end do local function b()
-const c = a.h().OnChange
-const d = a.f()
-const e = a.A()
-const f = a.a()
+const c = a.h()
+const d = c.OnChange
+const e = a.f()
+const f = a.A()
+const g = a.a()
 .HttpService
 
-const g = "https://api.github.com/repos/CalamityMaid/secret/commits/main"
-const h = "https://raw.githubusercontent.com/CalamityMaid/secret/refs/heads/main/Amelcia"
-const i = "atlas/_last_commit.txt"
+const h = "https://api.github.com/repos/CalamityMaid/secret/commits/main"
+const i = "https://raw.githubusercontent.com/CalamityMaid/secret/refs/heads/main/Amelcia"
+const j = "atlas/_last_commit.txt"
 
-c("discord_copy", function()
-	const j = d.Notify	j("Discord", "Copied the invite! (discord.gg/KevBAZ3SE9)")
+d("discord_copy", function()
+	const k = e.Notify	k("Discord", "Copied the invite! (discord.gg/KevBAZ3SE9)")
 	setclipboard"discord.gg/KevBAZ3SE9"
 end)
 
-c("check_update", function()
-	const j = d.Notify
-const k, l = e.Req({
+d("check_update", function()
+	const k = e.Notify
+const l, m = f.Req({
 		Method = "GET",
-		Url = g,
+		Url = h,
 		Headers = { ["User-Agent"] = "Atlas-BSS-Custom" },
 	}, "Update check failed:")
 
-if not k or (l ~= 200) then
-		j("Update Check", "Could not reach GitHub")
+if not l or (m ~= 200) then
+		k("Update Check", "Could not reach GitHub")
 		return
 	end
 
-const m, n = pcall(f.JSONDecode, f, k)
-	if not m or type(n) ~= "table" or type(n.sha) ~= "string" then
-		j("Update Check", "Invalid response from GitHub")
+const n, o = pcall(g.JSONDecode, g, l)
+	if not n or type(o) ~= "table" or type(o.sha) ~= "string" then
+		k("Update Check", "Invalid response from GitHub")
 		return
 	end
 
-const o = string.sub(n.sha, 1, 7)
-	const p = if n.commit and type(n.commit.message) == "string"
-		then string.match(n.commit.message, "^[^\r\n]+") or ""
+const p = string.sub(o.sha, 1, 7)
+	const q = if o.commit and type(o.commit.message) == "string"
+		then string.match(o.commit.message, "^[^\r\n]+") or ""
 		else ""
-	const q = if isfile and isfile(i) then readfile(i) else ""
+	const r = if isfile and isfile(j) then readfile(j) else ""
 
-if q == o then
-		j("Update Check", `Already up to date ({o})`)
+if r == p then
+		k("Update Check", `Already up to date ({p})`)
 		return
 	end
 
-j("Update Found", `{o}: {p}\nDownloading & hot-reloading...`)
-	const r = game:HttpGet(h)
-	if type(r) ~= "string" or #r < 1000 then
-		j("Update Failed", "Downloaded file looked invalid")
+k("Update Found", `{p}: {q}\nDownloading & hot-reloading...`)
+	const s = game:HttpGet(i)
+	if type(s) ~= "string" or #s < 1000 then
+		k("Update Failed", "Downloaded file looked invalid")
 		return
 	end
 
 if writefile then
-		pcall(writefile, "atlas_custom.lua", r)
-		pcall(writefile, i, o)
+		pcall(writefile, "atlas_custom.lua", s)
+		pcall(writefile, j, p)
 	end
 
-const s, t = loadstring(r)
-	if not s then
-		j("Update Failed", `Compile error: {tostring(t)}`)
+const t, u = loadstring(s)
+	if not t then
+		k("Update Failed", `Compile error: {tostring(u)}`)
 		return
 	end
+
+pcall(c.SaveConfig, true)
 
 if _G.atlas then
 		pcall(function()
@@ -2095,7 +2098,7 @@ if _G.atlas then
 		end)
 	end
 	_G.loading = nil
-	task.defer(s)
+	task.defer(t)
 end)
 
 return nil
