@@ -2484,234 +2484,235 @@ const function s()
 
 while true do
 		if d.Status == "farm" then
-			task.wait(0.04)
-			const v = i.MouseBehavior == Enum.MouseBehavior.LockCenter
-			if t and not v then
+			const v = math.clamp(e.face_fps or 25, 5, 60)
+			task.wait(1 / v)
+			const w = i.MouseBehavior == Enum.MouseBehavior.LockCenter
+			if t and not w then
 				u = os.clock() + 2
 			end
-			t = v
+			t = w
 
-const w = d.FieldName
-			const x = d.FieldPosition
+const x = d.FieldName
+			const y = d.FieldPosition
 
-if not w or not x then
+if not x or not y then
 				continue
 			end
 
-const y = d.Root
-			const z = y.Position
-			local A, B
+const z = d.Root
+			const A = z.Position
+			local B, C
 
-const C = e.face_bubbles
-			const D = e.face_gbubbles
-			const E = e.face_balloons
-			const F = e.face_gballoons
-			const G = k"Tidal Surge"~= nil
+const D = e.face_bubbles
+			const E = e.face_gbubbles
+			const F = e.face_balloons
+			const G = e.face_gballoons
+			const H = k"Tidal Surge"~= nil
 
-const function H(I)
-				for J, K in o do
-					if I and K.Body.BrickColor.Name ~= "Gold" then
+const function I(J)
+				for K, L in o do
+					if J and L.Body.BrickColor.Name ~= "Gold" then
 						continue
 					end
 
-const L = K.Body.Position
-					if l(L, K, o, J) ~= w then
+const M = L.Body.Position
+					if l(M, L, o, K) ~= x then
 						continue
 					end
 
-const M = L.X - z.X
-					const N = L.Z - z.Z
-					const O = M * M + N * N
+const N = M.X - A.X
+					const O = M.Z - A.Z
+					const P = N * N + O * O
 
-if O > 25 and (not B or O > B) then
-						A = L
-						B = O
+if P > 25 and (not C or P > C) then
+						B = M
+						C = P
 					end
 				end
 			end
 
-const I = d.FieldSize
+const J = d.FieldSize
 
-const function J(K)
-				for L, M in n do
-					if K and not M.Gold then
+const function K(L)
+				for M, N in n do
+					if L and not N.Gold then
 						continue
 					end
 
-const N = M.Position
+const O = N.Position
 
-if l(N, M, n, L) ~= w then
+if l(O, N, n, M) ~= x then
 						continue
 					end
 
-const O = N.X - z.X
-					const P = N.Z - z.Z
-					const Q = O * O + P * P
-					if Q <= 36 then
+const P = O.X - A.X
+					const Q = O.Z - A.Z
+					const R = P * P + Q * Q
+					if R <= 36 then
 						continue
 					end
 
-if K and I then
-						const R = math.max(1, I.X * 0.5)
-						const S = math.max(1, I.Z * 0.5)
-						const T = N.X - x.X
-						const U = N.Z - x.Z
-						const V = math.abs(T) / R
+if L and J then
+						const S = math.max(1, J.X * 0.5)
+						const T = math.max(1, J.Z * 0.5)
+						const U = O.X - y.X
+						const V = O.Z - y.Z
 						const W = math.abs(U) / S
+						const X = math.abs(V) / T
 
-if V > 0.78 and W > 0.78 then
+if W > 0.78 and X > 0.78 then
 							continue
 						end
 
-const X = T * T + U * U
-						if not B or X < B then
-							A = N
-							B = X
+const Y = U * U + V * V
+						if not C or Y < C then
+							B = O
+							C = Y
 						end
-					elseif not B or Q > B then
-						A = N
-						B = Q
+					elseif not C or R > C then
+						B = O
+						C = R
 					end
 				end
 			end
 
-if F and G then
-				H(true)
+if G and H then
+				I(true)
 			end
 
-if not A and D then
-				J(true)
+if not B and E then
+				K(true)
 			end
 
-if not A and E and G then
-				H(false)
+if not B and F and H then
+				I(false)
 			end
 
-if not A and C then
-				J(false)
+if not B and D then
+				K(false)
 			end
 
-if not A and e.face_blooms then
-				for K, L in p do
-					const M = L.Position
+if not B and e.face_blooms then
+				for L, M in p do
+					const N = M.Position
 
-if l(M, L, p, K) ~= w then
+if l(N, M, p, L) ~= x then
 						continue
 					end
 
-const N = M.X - z.X
-					const O = M.Z - z.Z
-					const P = N * N + O * O
+const O = N.X - A.X
+					const P = N.Z - A.Z
+					const Q = O * O + P * P
 
-if P > 36 and (not B or P > B) then
-						A = M
-						B = P
+if Q > 36 and (not C or Q > C) then
+						B = N
+						C = Q
 					end
 				end
 			end
 
 if e.face_fires then
 				if e.face_refresh then
-					local K = false
-					local L
+					local L = false
+					local M
 
-for M, N in q do
-						if not N.Active or N.Dark or l(M, N, q, M) ~= w then
+for N, O in q do
+						if not O.Active or O.Dark or l(N, O, q, N) ~= x then
 							continue
 						end
 
-const O = N.End - os.clock()
-						const P = M.X - z.X
-						const Q = M.Z - z.Z
-						const R = P * P + Q * Q
+const P = O.End - os.clock()
+						const Q = N.X - A.X
+						const R = N.Z - A.Z
+						const S = Q * Q + R * R
 
-if O > 3 and R < 900 then
-							K = true
+if P > 3 and S < 900 then
+							L = true
 						end
 
-if R > 25 then
+if S > 25 then
 							if
-								O < 3
-								and R < 900								and (not B or not L or R < B)
+								P < 3
+								and S < 900								and (not C or not M or S < C)
 							then
-								L = true
-								A = M
-								B = R
-							elseif not B or not L and R < B then
-								L = nil
-								A = M
-								B = R
+								M = true
+								B = N
+								C = S
+							elseif not C or not M and S < C then
+								M = nil
+								B = N
+								C = S
 							end
 						end
 					end
 
-if A and L then
+if B and M then
 						d.StopDig = nil
 					else
-						d.StopDig = K
+						d.StopDig = L
 					end
 				else
-					for K, L in q do
-						if not L.Active or L.Dark or l(K, L, q, K) ~= w then
+					for L, M in q do
+						if not M.Active or M.Dark or l(L, M, q, L) ~= x then
 							continue
 						end
 
-const M = K.X - z.X
-						const N = K.Z - z.Z
-						const O = M * M + N * N
+const N = L.X - A.X
+						const O = L.Z - A.Z
+						const P = N * N + O * O
 
-if O > 25 and (not B or O > B) then
-							A = K
-							B = O
+if P > 25 and (not C or P > C) then
+							B = L
+							C = P
 						end
 					end
 				end
 			end
 
-if not A and e.face_center then
-				const K = x.X - z.X
-				const L = x.Z - z.Z
-				const M = K * K + L * L
+if not B and e.face_center then
+				const L = y.X - A.X
+				const M = y.Z - A.Z
+				const N = L * L + M * M
 
-if M > 36 then
-					A = x
+if N > 36 then
+					B = y
 				end
 			end
 
 if e.face_method == "BodyGyro" then
-				local K = d.Gyro
-				if not K or not K.Parent then
-					K = Instance.new"BodyGyro"
-d.Gyro = K
+				local L = d.Gyro
+				if not L or not L.Parent then
+					L = Instance.new"BodyGyro"
+d.Gyro = L
 
-K.D = 0
-					K.P = 5000
-					K.Parent = y
+L.D = 0
+					L.P = 5000
+					L.Parent = z
 				end
 
-if A or e.face_direction then
-					const L = if A
-						then A
-						else z + (r[e.face_direction_dir] or r.North)
+if B or e.face_direction then
+					const M = if B
+						then B
+						else A + (r[e.face_direction_dir] or r.North)
 
 d.Humanoid.AutoRotate = false
-					K.MaxTorque = Vector3.new(0, math.huge, 0)
-					K.CFrame = CFrame.new(z, L)
+					L.MaxTorque = Vector3.new(0, math.huge, 0)
+					L.CFrame = CFrame.new(A, M)
 				else
 					d.Humanoid.AutoRotate = true
-					K.MaxTorque = Vector3.new(0, 0, 0)
+					L.MaxTorque = Vector3.new(0, 0, 0)
 				end
-			elseif (A or e.face_direction) and os.clock() >= u then
-				const K = if A
-					then Vector3.new(A.X - z.X, 0, A.Z - z.Z).Unit
+			elseif (B or e.face_direction) and os.clock() >= u then
+				const L = if B
+					then Vector3.new(B.X - A.X, 0, B.Z - A.Z).Unit
 					else r[e.face_direction_dir] or r.North
 
-const L = y.Position
-				const M = L - K * 12 + Vector3.new(0, 8, 0)
+const M = z.Position
+				const N = M - L * 12 + Vector3.new(0, 8, 0)
 
 j(true)
-				const N = workspace.CurrentCamera
-				N.CFrame = CFrame.lookAt(M, L)
+				const O = workspace.CurrentCamera
+				O.CFrame = CFrame.lookAt(N, M)
 			end
 		else
 			t = false
@@ -41059,6 +41060,7 @@ return {
 			"Wired Webhook tab actions (Send Test, Graph Test, Copy Link), periodic status reports, and Gumtune dashboard_key auth",
 			"Performance pass: throttled Face loop (0.08s farm / 0.25s idle), dirty-checked status pill/planter/SSA UI labels, and added 0.75s Meteor scan cooldown",
 			"Added 'Check For Updates' button on Home tab (GitHub SHA check + in-place hot-reload with zero rejoin)",
+			"Added 'Face Reaction Rate (FPS)' slider (5-60 FPS, default 25) under Farming -> Face",
 			"Staged reusable Baby Love wait/farm helper module (src/features/baby_love.luau)",
 		},
 	},
@@ -44461,6 +44463,9 @@ ab.Switch("Face Direction", "face_direction", false),
 ab.Switch("Face Fires", "face_fires", false),
 			ab.Switch("Refresh Flames", "face_refresh", false, { Indent = true }),
 			ab.Dropdown("Face Method", "face_method", { "Shift Lock", "BodyGyro" }, "Shift Lock"),
+			ab.Slider("Face Reaction Rate (FPS)", "face_fps", 5, 60, 25, {
+				Tooltip = "How many times per second the Face loop updates target aiming",
+			}),
 		}, { Right = true, Enabled_D = true }),
 
 ab.Folder("Guiding Star Settings", {
