@@ -2325,7 +2325,7 @@ const e = a.h().State
 const f = a.B()
 
 const g = a.a()
-const h = g.RunService
+local _=g.RunService
 const i = g.UserInputService
 
 const j = a.D().ShiftLock
@@ -2350,8 +2350,9 @@ const function s()
 	local t = false
 	local u = 0
 
-while h.Heartbeat:Wait() do
+while true do
 		if d.Status == "farm" then
+			task.wait(0.08)
 			const v = i.MouseBehavior == Enum.MouseBehavior.LockCenter
 			if t and not v then
 				u = os.clock() + 2
@@ -2592,6 +2593,7 @@ if v then
 			elseif e.face_method ~= "BodyGyro" then
 				j(false)
 			end
+			task.wait(0.25)
 		end
 	end
 end
@@ -40975,6 +40977,7 @@ return {
 			"Fixed AddPadding call in status pill and Beequips To Buy modal that crashed UI load before tabs rendered",
 			"Fixed graph webhook upload formatting (CRLF multipart boundaries, files[0], fallback to main webhook URL)",
 			"Wired Webhook tab actions (Send Test, Graph Test, Copy Link), periodic status reports, and Gumtune dashboard_key auth",
+			"Performance pass: throttled Face loop (0.08s farm / 0.25s idle), dirty-checked status pill/planter/SSA UI labels, and added 0.75s Meteor scan cooldown",
 			"Staged reusable Baby Love wait/farm helper module (src/features/baby_love.luau)",
 		},
 	},
@@ -48168,31 +48171,46 @@ H.BackgroundTransparency = 1
 	H.Parent = G
 
 task.spawn(function()
-		while G.Parent do
-			if ac.Paused then
-				H.Text = "Atlas: PAUSED"
-				H.TextColor3 = Color3.fromRGB(255, 110, 110)
-			else
-				const I = ac.Task1
-				const J = ac.Task2
-				const K = ac.FieldName
-				const L = if I then I.Name else nil
-				const M = if J then J.Name else nil
+		local I = ""
+		local J = false
 
-if L and M then
-					H.Text = `Atlas: {L} → {M}` .. (if K then ` ({K})` else "")
-				elseif L then
-					H.Text = `Atlas: {L}` .. (if K then ` ({K})` else "")
-				elseif M then
-					H.Text = `Atlas: {M}` .. (if K then ` ({K})` else "")
+while G.Parent do
+			local K
+const L = ac.Paused == true
+
+if L then
+				K = "Atlas: PAUSED"
+			else
+				const M = ac.Task1
+				const N = ac.Task2
+				const O = ac.FieldName
+				const P = if M then M.Name else nil
+				const Q = if N then N.Name else nil
+
+if P and Q then
+					K = `Atlas: {P} → {Q}` .. (if O then ` ({O})` else "")
+				elseif P then
+					K = `Atlas: {P}` .. (if O then ` ({O})` else "")
+				elseif Q then
+					K = `Atlas: {Q}` .. (if O then ` ({O})` else "")
 				elseif ac.Status then
-					H.Text = `Atlas: {ac.Status}` .. (if K then ` ({K})` else "")
+					K = `Atlas: {ac.Status}` .. (if O then ` ({O})` else "")
 				else
-					H.Text = "Atlas: Idle"
+					K = "Atlas: Idle"
 				end
-				H.TextColor3 = Color3.fromRGB(225, 235, 250)
 			end
-			task.wait(0.25)
+
+if K ~= I then
+				I = K
+				H.Text = K
+			end
+			if L ~= J then
+				J = L
+				H.TextColor3 = if L
+					then Color3.fromRGB(255, 110, 110)
+					else Color3.fromRGB(225, 235, 250)
+			end
+			task.wait(0.35)
 		end
 	end)
 
@@ -49530,13 +49548,19 @@ const af = {
 	ac"planter_timer3",
 }
 
+const ag = { "", "", "" }
+
 ab.Add("planter_timers", function()
 	while true do
-		const ag = ad()
+		const ah = ad()
 
-for ah, ai in af do
-			const aj = ag[ah]
-			ai(if aj then ae(aj) else `Planter {ah}: 0?`)
+for ai, aj in af do
+			const ak = ah[ai]
+			const b = if ak then ae(ak) else `Planter {ai}: 0?`
+			if b ~= ag[ai] then
+				ag[ai] = b
+				aj(b)
+			end
 		end
 
 task.wait(1)
@@ -49916,16 +49940,22 @@ const ae = a.b6()
 
 const af = ac.GetUpdateEvent"star_amulet_rolls"
 
-const function ag()
-	const ah = ae.GetAvailableRolls(ad.star_amulet_double)
-	const ai = if ad.star_amulet_double then "Double (500B)" else "Single (10B)"
-	af(`Available Rolls ({ai}): {ah}`)
+local ag = ""
+
+const function ah()
+	const ai = ae.GetAvailableRolls(ad.star_amulet_double)
+	const aj = if ad.star_amulet_double then "Double (500B)" else "Single (10B)"
+	const ak = `Available Rolls ({aj}): {ai}`
+	if ak ~= ag then
+		ag = ak
+		af(ak)
+	end
 end
 
 ab.Add("star_amulet_rolls", function()
 	while true do
-		ag()
-		task.wait(2)
+		ah()
+		task.wait(if ad.star_amulet then 1.5 else 5)
 	end
 end)
 
@@ -50556,98 +50586,106 @@ const af = a.E()
 const ag = a.ap().FarmParticle
 
 const ah = 25
+const ai = 0.75
+local aj = 0
 
-const function ai()
-const aj= {}
-	const ak = workspace:FindFirstChild"Particles"
-if not ak then
-		return aj
+const function ak()
+const b= {}
+	const c = workspace:FindFirstChild"Particles"
+if not c then
+		return b
 	end
 
-for b, c in ak:GetChildren() do
-		const d = c.Name
-		if d == "MeteorShower" or string.find(d, "Meteor", 1, true) then
-			if c:IsA"BasePart"then
-				const e = c.Position
-				const f = af(e, c, nil, nil)
-				if f then
-					const g = c.Size.X * c.Size.Z
-					table.insert(aj, { Pos = e, Field = f, Size = g })
+for d, e in c:GetChildren() do
+		const f = e.Name
+		if f == "MeteorShower" or string.find(f, "Meteor", 1, true) then
+			if e:IsA"BasePart"then
+				const g = e.Position
+				const h = af(g, e, nil, nil)
+				if h then
+					const i = e.Size.X * e.Size.Z
+					table.insert(b, { Pos = g, Field = h, Size = i })
 				end
-			elseif c:IsA"Model"then
-				const e = c.PrimaryPart or c:FindFirstChildWhichIsA"BasePart"
-if e then
-					const f = e.Position
-					const g = af(f, c, nil, nil)
-					if g then
-						const h = e.Size.X * e.Size.Z
-						table.insert(aj, { Pos = f, Field = g, Size = h })
+			elseif e:IsA"Model"then
+				const g = e.PrimaryPart or e:FindFirstChildWhichIsA"BasePart"
+if g then
+					const h = g.Position
+					const i = af(h, e, nil, nil)
+					if i then
+						const j = g.Size.X * g.Size.Z
+						table.insert(b, { Pos = h, Field = i, Size = j })
 					end
 				end
 			end
 		end
 	end
 
-return aj
+return b
 end
 
-ab.Add("meteor_hop", function(aj)
+ab.Add("meteor_hop", function(b)
 	if not ad.meteor_hop or not ad.showers then
 		return true
 	end
 
-if aj.Passive or aj.Loot then
+const c = os.clock()
+	if c < aj then
+		return true
+	end
+	aj = c + ai
+
+if b.Passive or b.Loot then
 		return true
 	end
 
-const ak = ai()
-	if #ak == 0 then
+const d = ak()
+	if #d == 0 then
 		return true
 	end
 
-const b = ac.FieldName
-	local c
-local d= {}
-	for e, f in ak do
-		d[f.Field] = (d[f.Field] or 0) + 1
+const e = ac.FieldName
+	local f
+local g= {}
+	for h, i in d do
+		g[i.Field] = (g[i.Field] or 0) + 1
 	end
 
-if b and d[b] then
-		c = b
+if e and g[e] then
+		f = e
 	else
-		local e = 0
-		for f, g in d do
-			if g > e then
-				e = g
-				c = f
+		local h = 0
+		for i, j in g do
+			if j > h then
+				h = j
+				f = i
 			end
 		end
 	end
 
-if not c then
+if not f then
 		return true
 	end
 
-local e
-for f, g in ak do
-		if g.Field == c then
-			if not e or g.Size < e.Size then
-				e = g
+local h
+for i, j in d do
+		if j.Field == f then
+			if not h or j.Size < h.Size then
+				h = j
 			end
 		end
 	end
 
-if not e then
+if not h then
 		return true
 	end
 
-const f = e.Pos.X - ac.Root.Position.X
-	const g = e.Pos.Z - ac.Root.Position.Z
-	if f * f + g * g <= ah then
+const i = h.Pos.X - ac.Root.Position.X
+	const j = h.Pos.Z - ac.Root.Position.Z
+	if i * i + j * j <= ah then
 		return true
 	end
 
-ag(e.Pos, 4, ae.Shower, e.Pos, true)
+ag(h.Pos, 4, ae.Shower, h.Pos, true)
 	return false
 end, false, { "Passive", "Loot" })
 
