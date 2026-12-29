@@ -40846,6 +40846,7 @@ return {
 			"Wired 'Beequips To Buy' modal (bqs_buy_open) with multi-select beequip list and Min Potential slider",
 			"Added confirmation warning to 'Destroy Flowers' matching Destroy Textures/Decorations",
 			"Added 'Disable 3D Rendering' toggle under Settings -> Anti Lag",
+			"Fixed AddPadding call in status pill and Beequips To Buy modal that crashed UI load before tabs rendered",
 			"Staged reusable Baby Love wait/farm helper module (src/features/baby_love.luau)",
 		},
 	},
@@ -43901,7 +43902,7 @@ ak.Frame.Destroying:Once(function()
 
 const b = ak.Content
 	ad.AddListLayout(b, 8)
-	ad.AddPadding(b, 8, 8, 8, 8)
+	ad.AddPadding(b, { Top = 8, Bottom = 8, Left = 8, Right = 8 })
 
 af(
 		b,
@@ -48024,7 +48025,7 @@ G.Name = "TaskStatusPill"
 	G.BackgroundTransparency = 0.2
 	G.BorderSizePixel = 0
 	b.AddCorner(G, 6)
-	b.AddPadding(G, 2, 2, 9, 9)
+	b.AddPadding(G, { Top = 2, Bottom = 2, Left = 9, Right = 9 })
 	G.Parent = o
 
 const H = Instance.new"TextLabel"
