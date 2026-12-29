@@ -2484,7 +2484,7 @@ const function s()
 
 while true do
 		if d.Status == "farm" then
-			task.wait(0.08)
+			task.wait(0.04)
 			const v = i.MouseBehavior == Enum.MouseBehavior.LockCenter
 			if t and not v then
 				u = os.clock() + 2
