@@ -2090,6 +2090,20 @@ const t, u = loadstring(s)
 		return
 	end
 
+local v= {}
+	for w, x in c.State do
+		if type(x) == "table" then
+			local y = {}
+			for z, A in x do
+				y[z] = A
+			end
+			v[w] = y
+		else
+			v[w] = x
+		end
+	end
+	(_G )._atlas_hot_config = v
+
 pcall(c.SaveConfig, true)
 
 if _G.atlas then
@@ -56305,18 +56319,27 @@ const ad = a.bB()
 const ae = a.h()ae.GenerateDefaults(ad)
 ae.GenerateDefaults(a.bj()
 .Schemas)
+const af = (_G )._atlas_hot_config
+if type(af) == "table" then
+	(_G )._atlas_hot_config = nil
+	for ag, ah in af do
+		pcall(ae.Set, ag, ah, true)
+	end
+	pcall(ae.SaveConfig, true)
+else
 a.aG()
 .LoadPlayerConfig(a.aH()
 .LoadConfig)
+end
 
-const af = a.bC()
-const ag = a.bT()(af)
-ag:Load(ad)
-ac(ag)
+const ag = a.bC()
+const ah = a.bT()(ag)
+ah:Load(ad)
+ac(ah)
 _G.loading = nil
 
-const ah = a.bU()
-ah()
+const ai = a.bU()
+ai()
 a.b2()
 a.c9()
 a.ar().Start()
