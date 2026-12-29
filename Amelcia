@@ -44464,8 +44464,9 @@ ab.Switch("Face Fires", "face_fires", false),
 			ab.Switch("Refresh Flames", "face_refresh", false, { Indent = true }),
 			ab.Dropdown("Face Method", "face_method", { "Shift Lock", "BodyGyro" }, "Shift Lock"),
 			ab.Slider("Face Reaction Rate (FPS)", "face_fps", 5, 60, 25, {
-				Tooltip = "How many times per second the Face loop updates target aiming",
+				Tooltip = "How many frames does it see to make decisions upon",
 			}),
+			ab.Label"How many frames does it see to make decisions upon",
 		}, { Right = true, Enabled_D = true }),
 
 ab.Folder("Guiding Star Settings", {
