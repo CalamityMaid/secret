@@ -50442,35 +50442,6 @@ const u = workspace:GetServerTimeNow()
 	return table.concat(w, " • ")
 end
 
-const function u()
-const v= {}
-	pcall(function()
-		const w = ak.GetPlanters()
-		if type(w) == "table" then
-			for x = 1, math.min(3, #w) do
-				const y = w[x]
-				if y then
-					const z = if type(y.GrowthPercent) == "number" then math.floor(y.GrowthPercent * 100) else 0
-					table.insert(v, `{tostring(y.Type or "Planter")} ({z}%)`)
-				end
-			end
-		end
-	end)
-	return if #v > 0 then table.concat(v, " • ") else "None"
-end
-
-const function v()
-if o == 0 then
-		return "Collecting samples..."
-	end
-	const w= {}
-	for x, y in q do
-		const z = math.floor(((p[y] or 0) / o) * 100)
-		table.insert(w, `{y} {z}%`)
-	end
-	return table.concat(w, " • ")
-end
-
 const function w()
 local x = 0
 	pcall(function()
@@ -50538,89 +50509,6 @@ table.insert(d, { label = J, rate = math.floor(H), bag_pct = A })
 	end
 end
 
-const function y()
-const z= {}
-	const A= {}
-	const B= {}
-	local C = 0
-
-if #d == 0 then
-		const D = os.date"*t"
-table.insert(z, if D then string.format("%02d:%02d", D.hour, D.min) else "Now")
-		table.insert(A, 0)
-		table.insert(B, w())
-	else
-		for D, E in d do
-			table.insert(z, E.label)
-			table.insert(A, E.rate)
-			table.insert(B, E.bag_pct)
-			if E.rate > C then
-				C = E.rate
-			end
-		end
-	end
-
-const D = if C >= 1e12 then 1e12 elseif C >= 1e9 then 1e9 elseif C >= 1e6 then 1e6 else 1
-	const E = if C >= 1e12 then "T/h" elseif C >= 1e9 then "B/h" elseif C >= 1e6 then "M/h" else "/h"
-	const F= {}
-	for G, H in A do
-		table.insert(F, math.floor((H / D) * 100) / 100)
-	end
-
-const G = ag:JSONEncode{
-		type = "line",
-		data = {
-			labels = z,
-			datasets = {
-				{
-					label = `Honey ({E})`,
-					data = F,
-					yAxisID = "yH",
-					borderColor = "#38bdf8",
-					backgroundColor = "rgba(56,189,248,0.16)",
-					fill = true,
-					tension = 0.25,
-					pointRadius = 2,
-				},
-				{
-					label = "Backpack %",
-					data = B,
-					yAxisID = "yB",
-					borderColor = "#fb923c",
-					backgroundColor = "rgba(251,146,60,0.08)",
-					fill = false,
-					tension = 0.15,
-					pointRadius = 2,
-				},
-			},
-		},
-		options = {
-			legend = { labels = { fontColor = "#e6edf7", fontSize = 12 } },
-			scales = {
-				xAxes = { { ticks = { fontColor = "#8ea0ba" }, gridLines = { color = "rgba(255,255,255,0.06)" } } },
-				yAxes = {
-					{
-						id = "yH",
-						position = "left",
-						ticks = { fontColor = "#38bdf8", beginAtZero = true },
-						scaleLabel = { display = true, labelString = E, fontColor = "#38bdf8" },
-						gridLines = { color = "rgba(255,255,255,0.08)" },
-					},
-					{
-						id = "yB",
-						position = "right",
-						ticks = { fontColor = "#fb923c", min = 0, max = 100 },
-						scaleLabel = { display = true, labelString = "Bag %", fontColor = "#fb923c" },
-						gridLines = { drawOnChartArea = false },
-					},
-				},
-			},
-		},
-	}
-
-return `https://quickchart.io/chart?w=760&h=360&bkg=%23101114&c={ag:UrlEncode(G)}`
-end
-
 const function z(A)
 const B = if type(ad.webhook_graph_url) == "string" and ad.webhook_graph_url ~= ""
 		then ad.webhook_graph_url
@@ -50630,54 +50518,33 @@ if type(B) ~= "string" or B == "" then
 		return false
 	end
 
-const C = s()
-	const D = math.max(0, C - (g or C))
-	const E = math.max(2.7777777777777777E-4, (os.clock() - h) / 3600)
-	const F = D / E
-	const G = math.max(1, o)
-	const H = math.floor((j / G) * 100)
-	const I = math.floor((k / G) * 100)
-	const J = math.max(0, 100 - H - I)
+if writefile then
+		if isfolder and makefolder then
+			if not isfolder"atlas"then
+				pcall(makefolder, "atlas")
+			end
+			if not isfolder"atlas/_telemetry"then
+				pcall(makefolder, "atlas/_telemetry")
+			end
+		end
+		const C = pcall(function()
+			writefile(
+				"atlas/_telemetry/_trigger.json",
+				ag:JSONEncode{
+					userId = tostring(af.UserId),
+					username = af.Name,
+					webhook = B,
+					test = A == true,
+					ts = os.time(),
+				}
+)
+		end)
+		if C then
+			return true
+		end
+	end
 
-const K = math.floor(n / G)
-	const L = math.floor((m / G) * 100)
-
-const M = ag:JSONEncode{
-		username = "Atlas Dashboard",
-		avatar_url = aj"icon.png",
-		embeds = {
-			{
-				title = `{af.Name} — {if A then "Test Report" else "Hourly Report"}`,
-				color = 0x38BDF8,
-				fields = {
-					{ name = "Current Honey", value = r(C), inline = true },
-					{ name = "Session Gained", value = `+{r(D)}`, inline = true },
-					{ name = "Avg Rate", value = `{r(F)}/h`, inline = true },
-					{ name = "Field", value = ac.FieldName or "None", inline = true },
-					{ name = "Backpack Filling", value = `Avg {K}% • Full {L}%`, inline = true },
-					{ name = "Time Split", value = `Gather {H}% • Convert {I}% • Other {J}%`, inline = true },
-					{ name = "Nectars", value = t(), inline = false },
-					{ name = "Planters", value = u(), inline = false },
-					{ name = "Buff Uptimes", value = v(), inline = false },
-				},
-				image = {
-					url = y(),
-				},
-				footer = {
-					text = `Atlas v1.3.1 (Custom) • {#d} pts • {identifyexecutor()}`,
-				},
-			},
-		},
-	}local
-
-N, O =ai({
-		Method = "POST",
-		Url = B,
-		Headers = { ["Content-Type"] = "application/json" },
-		Body = M,
-	}, "Failed to send graph webhook:")
-
-return O == 200 or O == 204
+return false
 end
 
 const function A()
