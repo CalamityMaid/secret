@@ -50919,18 +50919,18 @@ end
 
 const function g()
 const h= {}
-	pcall(function()
-		const i = ag.Cache()
-		const j = if i then i.Nectars else nil
-		if type(j) == "table" then
-			for k, l in { "Comforting", "Motivating", "Satisfying", "Refreshing", "Invigorating" } do
-				const m = j[l]
-				if type(m) == "number" then
-					h[l] = math.floor(math.clamp(m * 100, 0, 100))
-				end
+	const i = workspace:GetServerTimeNow()
+	for j, k in { "Comforting", "Motivating", "Satisfying", "Refreshing", "Invigorating" } do
+		local l = 0
+		pcall(function()
+			const m = ag.GetBuffTile(`{k} Nectar`)
+			if m and type(m.TimerDur) == "number" and type(m.TimerStart) == "number" then
+				const n = math.max(0, m.TimerDur - (i - m.TimerStart))
+				l = math.floor(math.clamp((n / (864E2)) * 100, 0, 100))
 			end
-		end
-	end)
+		end)
+		h[k] = l
+	end
 	return h
 end
 
