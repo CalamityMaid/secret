@@ -46072,14 +46072,78 @@ end a.bB=function()local ab=a.cache.bB if not ab then ab={c=aa()}a.cache.bB=ab e
 const ab = a.a4()
 const ac = a.aI()
 const ad = a.a1()
-const ae = a.S()
 
-const af= {
-	"Sticker",
+const ae= {
+
+"Sticker",
 	"Honey",
 	"Token Link",
+	"Ticket",
+	"Cog",
+	"Snowflake",
+
+"Basic Egg",
+	"Silver Egg",
+	"Gold Egg",
+	"Diamond Egg",
+	"Mythic Egg",
+	"Gifted Silver Egg",
+	"Gifted Gold Egg",
+	"Gifted Diamond Egg",
+	"Gifted Mythic Egg",
+	"Star Egg",
+
+"Royal Jelly",
+	"Star Jelly",
 	"Treat",
-	"Focus",
+	"Star Treat",
+	"Atomic Treat",
+	"Sunflower Seed",
+	"Strawberry",
+	"Pineapple",
+	"Blueberry",
+	"Coconut",
+	"Neonberry",
+	"Bitterberry",
+	"Moon Charm",
+	"Gingerbread Bear",
+	"Gumdrops",
+
+"Soft Wax",
+	"Hard Wax",
+	"Swirled Wax",
+	"Caustic Wax",
+	"Turpentine",
+	"Red Extract",
+	"Blue Extract",
+	"Glue",
+	"Oil",
+	"Enzymes",
+	"Glitter",
+	"Tropical Drink",
+	"Magic Bean",
+	"Cloud Vial",
+	"Stinger",
+	"Purple Potion",
+	"Super Smoothie",
+	"Marshmallow Bee",
+
+"Field Dice",
+	"Smooth Dice",
+	"Loaded Dice",
+	"Micro-Converter",
+	"Whirligig",
+	"Honeysuckle",
+	"Night Bell",
+	"Festive Bean",
+	"Jelly Beans",
+
+"Red Drive",
+	"Blue Drive",
+	"White Drive",
+	"Glitched Drive",
+
+"Focus",
 	"Baby Love",
 	"Melody",
 	"Precision",
@@ -46088,46 +46152,19 @@ const af= {
 	"Flame Fuel",
 	"Dark Heat",
 }
-const ag= {}
-for ah, ai in af do
-	ag[ai] = true
+const af= {}
+for ag, ah in ae do
+	af[ah] = true
 end
-const function ah(ai)
-	if ai and ai ~= "" and not ag[ai] then
-		ag[ai] = true
-		table.insert(af, ai)
-	end
-end
-for ai, aj in { ad.Loot, ad.Treats, ad.Ability, ae } do
-	for ak, b in aj do
-		ah(b.Name)
-	end
-end
-
-pcall(function()
-	const ai = a.d()
-	const aj = ai.EggTypes
-	if type(aj) == "table" then
-		for ak, b in aj do
-			if type(b) == "table" and type(b.DisplayName) == "string" then
-				ah(b.DisplayName)
-			else
-				ah(ak)
-			end
+for ag, ah in { ad.Loot, ad.Treats, ad.Ability } do
+	for ai, aj in ah do
+		if not af[aj.Name] then
+			af[aj.Name] = true
+			table.insert(ae, aj.Name)
 		end
 	end
-end)
-pcall(function()
-	const ai = a.a()
-.ReplicatedStorage:FindFirstChild"EggTypes"	if ai then
-		for aj, ak in ai:GetChildren() do
-			if ak:IsA"Decal"then
-				ah((string.gsub(ak.Name, "Icon$", "")))
-			end
-		end
-	end
-end)
-table.sort(af)
+end
+table.sort(ae)
 
 return ab.Tab("Settings", ac.SettingsIcon, {
 	ab.Folder("Movement", {
@@ -46223,7 +46260,7 @@ ab.Folder("Token ESP", {
 			ShowIf = { Id = "token_esp" },
 			Tooltip = "Adds selected ESP tokens to Atlas's priority collection queue so they are grabbed first",
 		}),
-		ab.Dropdown("ESP Tokens", "token_esp_list", af, {
+		ab.Dropdown("ESP Tokens", "token_esp_list", ae, {
 			["Diamond Egg"] = true,
 			["Mythic Egg"] = true,
 			["Gifted Diamond Egg"] = true,
