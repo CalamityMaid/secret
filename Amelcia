@@ -40384,15 +40384,45 @@ for r, s in k(p.GetOwnerBeeArrays, l) do
 	end)
 
 b("hide_flowers", function(o)
-		if o then
-			local p = workspace:FindFirstChild"Flowers"
-if p then
-				p:Destroy()
+		const p = workspace:FindFirstChild"Flowers"
+const q = j.UpdateFieldBoostParticles
+
+if o then
+			if p then
+				for r, s in p:GetDescendants() do
+					if s:IsA"BasePart"then
+						s.LocalTransparencyModifier = 1
+					elseif s:IsA"Decal"or s:IsA"Texture"then
+						s.Transparency = 1
+					end
+				end
+				if not c.Get"hide_flowers"then
+					c.Add("hide_flowers", p.DescendantAdded:Connect(function(r)
+						if r:IsA"BasePart"then
+							r.LocalTransparencyModifier = 1
+						elseif r:IsA"Decal"or r:IsA"Texture"then
+							r.Transparency = 1
+						end
+					end))
+				end
 			end
 
-local q = j.UpdateFieldBoostParticles
-			if not isfunctionhooked(q) then
+if not isfunctionhooked(q) then
 				hookfunction(q, function() end)
+			end
+		else
+			c.Disconnect"hide_flowers"
+if p then
+				for r, s in p:GetDescendants() do
+					if s:IsA"BasePart"then
+						s.LocalTransparencyModifier = 0
+					elseif s:IsA"Decal"or s:IsA"Texture"then
+						s.Transparency = 0
+					end
+				end
+			end
+			if isfunctionhooked(q) then
+				restorefunction(q)
 			end
 		end
 	end)
