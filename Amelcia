@@ -51217,57 +51217,73 @@ const ab = a.E()
 const ac = a.h()
 const ad = ac.State
 const ae = a.f()
+const af = a.av()
 
-const af = 15
+const ag = 30
+const ah = 22
 
-const function ag(ah)
-const ai = workspace:FindFirstChild"HiddenStickers"
-if not ai then
-		if ah and ae.Notify then
+const function ai(aj)
+const ak = workspace:FindFirstChild"HiddenStickers"
+if not ak then
+		if aj and ae.Notify then
 			ae.Notify("Hidden Stickers", "No HiddenStickers folder found")
 		end
 		return 0
 	end
 
 if not fireclickdetector then
-		if ah and ae.Notify then
+		if aj and ae.Notify then
 			ae.Notify("Hidden Stickers", "Executor missing fireclickdetector")
 		end
 		return 0
 	end
 
-local aj = 0
-	for ak, b in ai:GetChildren() do
-		const c = b:FindFirstChildOfClass"ClickDetector"
-if c then
-			const d = pcall(fireclickdetector, c)
-			if d then
-				aj += 1
-				task.wait(0.15)
+local b = 0
+	for c, d in ak:GetChildren() do
+		if not ae.Active or ae.Paused then
+			break
+		end
+		const e = d:FindFirstChildOfClass"ClickDetector"
+if e and d:IsA"BasePart"then
+
+const f = ae.Root
+			if f and (f.Position - d.Position).Magnitude > ah then
+				const g = af.Move(d.Position, "HiddenSticker", nil, true)
+				if not g then
+					continue
+				end
+			end
+
+if (ae.Root.Position - d.Position).Magnitude <= ah + 8 then
+				const g = pcall(fireclickdetector, e)
+				if g then
+					b += 1
+					task.wait(0.8 + math.random() * 0.5)
+				end
 			end
 		end
 	end
 
-if ae.Notify and (aj > 0 or ah) then
+if ae.Notify and (b > 0 or aj) then
 		ae.Notify(
 			"Hidden Stickers",
-			if aj > 0 then `Clicked {aj} hidden sticker(s)!` else "No hidden stickers spawned right now"
+			if b > 0 then `Collected {b} hidden sticker(s)!` else "No hidden stickers reachable right now"
 		)
 	end
 
-return aj
+return b
 end
 
 ac.OnChange("hidden_stickers_now", function()
-	ag(true)
+	ai(true)
 end)
 
 ab.Add("hidden_stickers_loop", function()
 	while ae.Active do
 		if ad.hidden_stickers and not ae.Paused then
-			ag(false)
+			ai(false)
 		end
-		task.wait(af)
+		task.wait(ag)
 	end
 end)
 
