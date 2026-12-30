@@ -50376,108 +50376,258 @@ const ai = ah.Req
 const aj = ah.GetUrl
 const ak = a.d()
 
-const b = 60
-const c = 30
+const b = 15
+const c = 24
 
 const d= {}
 local e
 local f
-local g = 0
+local g
+local h = os.clock()
+local i = 0
 
-const function h(i)
-if i >= 1e12 then
-		return string.format("%.2fT", i / 1e12)
-	elseif i >= 1e9 then
-		return string.format("%.2fB", i / 1e9)
-	elseif i >= 1e6 then
-		return string.format("%.2fM", i / 1e6)
-	elseif i >= 1e3 then
-		return string.format("%.1fK", i / 1e3)
-	end
-	return tostring(math.floor(i))
-end
-
-const function i()
 local j = 0
-	pcall(function()
-		j = ak.Cache().Honey or 0
-	end)
-	return j
+local k = 0
+local l = 0
+local m = 0
+local n= {}
+const o = { "Blue Boost", "Pop Star", "Haste", "Focus", "Baby Love", "Melody" }
+
+const function p(q)
+if q >= 1e15 then
+		return string.format("%.2fQ", q / 1e15)
+	elseif q >= 1e12 then
+		return string.format("%.2fT", q / 1e12)
+	elseif q >= 1e9 then
+		return string.format("%.2fB", q / 1e9)
+	elseif q >= 1e6 then
+		return string.format("%.2fM", q / 1e6)
+	elseif q >= 1e3 then
+		return string.format("%.1fK", q / 1e3)
+	end
+	return tostring(math.floor(q))
 end
 
-const function j()
-	const k = os.clock()
-	const l = i()
+const function q()
+local r = 0
+	pcall(function()
+		r = ak.Cache().Honey or 0
+	end)
+	return r
+end
 
-if e and f and k > f then
-		const m = k - f
-		const n = math.max(0, l - e)
-		const o = n / (m / 3600)
-		const p = os.date"*t"
-const q = if p then string.format("%02d:%02d", p.hour, p.min) else ""
+const function r()
+const s = workspace:GetServerTimeNow()
+	const t = {
+		{ "Comforting", "Comf" },
+		{ "Motivating", "Moti" },
+		{ "Satisfying", "Sat" },
+		{ "Refreshing", "Ref" },
+		{ "Invigorating", "Inv" },
+	}
+	const u= {}
+	for v, w in t do
+		local x = 0
+		pcall(function()
+			const y = ak.GetBuffTile(`{w[1]} Nectar`)
+			if y and type(y.TimerDur) == "number" and type(y.TimerStart) == "number" then
+				const z = math.max(0, y.TimerDur - (s - y.TimerStart))
+				x = math.floor(math.clamp((z / (864E2)) * 100, 0, 100))
+			end
+		end)
+		table.insert(u, `{w[2]} {x}%`)
+	end
+	return table.concat(u, " • ")
+end
 
-table.insert(d, { label = q, rate = math.floor(o) })
-		if #d > c then
-			table.remove(d, 1)
+const function s()
+const t= {}
+	pcall(function()
+		const u = ak.GetPlanters()
+		if type(u) == "table" then
+			for v = 1, math.min(3, #u) do
+				const w = u[v]
+				if w then
+					const x = if type(w.GrowthPercent) == "number" then math.floor(w.GrowthPercent * 100) else 0
+					table.insert(t, `{tostring(w.Type or "Planter")} ({x}%)`)
+				end
+			end
+		end
+	end)
+	return if #t > 0 then table.concat(t, " • ") else "None"
+end
+
+const function t()
+if m == 0 then
+		return "Collecting samples..."
+	end
+	const u= {}
+	for v, w in o do
+		const x = math.floor(((n[w] or 0) / m) * 100)
+		table.insert(u, `{w} {x}%`)
+	end
+	return table.concat(u, " • ")
+end
+
+const function u()
+	const v = os.clock()
+	const w = q()
+
+if not g then
+		g = w
+		h = v
+	end
+
+m += 1
+	const x = ac.Task1
+	const y = ac.Task2
+	const z = if y then y.Name else ""
+	const A = if x then x.Name else ""
+	if z == "convert" or z == "wreath" then
+		k += 1
+	elseif ac.Status == "farm" or A == "set_field" or A == "winds" or A == "follow" then
+		j += 1
+	else
+		l += 1
+	end
+
+for B, C in o do
+		local D, E = pcall(ak.GetBuffTile, C)
+		if D and E then
+			n[C] = (n[C] or 0) + 1
 		end
 	end
 
-e = l
-	f = k
+if not f or (v - f) >= 60 then
+		if e and f and v > f then
+			const B = v - f
+			const C = math.max(0, w - e)
+			const D = C / (B / 3600)
+			const E = os.date"*t"
+const F = if E then string.format("%02d:%02d", E.hour, E.min) else ""
+
+table.insert(d, { label = F, rate = math.floor(D) })
+			if #d > c then
+				table.remove(d, 1)
+			end
+		end
+		e = w
+		f = v
+	end
 end
 
-const function l(m)
-const n = if type(ad.webhook_graph_url) == "string" and ad.webhook_graph_url ~= ""
+const function v()
+const w= {}
+	const x= {}
+
+if #d == 0 then
+		const y = os.date"*t"
+table.insert(w, if y then string.format("%02d:%02d", y.hour, y.min) else "Now")
+		table.insert(x, 0)
+	else
+		for y, z in d do
+			table.insert(w, z.label)
+			table.insert(x, z.rate)
+		end
+	end
+
+const y = ag:JSONEncode{
+		type = "line",
+		data = {
+			labels = w,
+			datasets = {
+				{
+					label = "Honey / Hour",
+					data = x,
+					borderColor = "#38bdf8",
+					backgroundColor = "rgba(56,189,248,0.18)",
+					fill = true,
+					tension = 0.28,
+					pointRadius = 2,
+				},
+			},
+		},
+		options = {
+			legend = { labels = { fontColor = "#e6edf7" } },
+			scales = {
+				xAxes = { { ticks = { fontColor = "#8ea0ba" }, gridLines = { color = "rgba(255,255,255,0.06)" } } },
+				yAxes = { { ticks = { fontColor = "#8ea0ba" }, gridLines = { color = "rgba(255,255,255,0.08)" } } },
+			},
+		},
+	}
+
+return `https://quickchart.io/chart?w=760&h=360&bkg=%23101114&c={ag:UrlEncode(y)}`
+end
+
+const function w(x)
+const y = if type(ad.webhook_graph_url) == "string" and ad.webhook_graph_url ~= ""
 		then ad.webhook_graph_url
 		else ad.webhook_url
 
-if type(n) ~= "string" or n == "" then
+if type(y) ~= "string" or y == "" then
 		return false
 	end
 
-if writefile then
-		if isfolder and makefolder then
-			if not isfolder"atlas"then
-				pcall(makefolder, "atlas")
-			end
-			if not isfolder"atlas/_telemetry"then
-				pcall(makefolder, "atlas/_telemetry")
-			end
-		end
-		const o = pcall(function()
-			writefile(
-				"atlas/_telemetry/_trigger.json",
-				ag:JSONEncode{
-					userId = tostring(af.UserId),
-					username = af.Name,
-					webhook = n,
-					test = m == true,
-					ts = os.time(),
-				}
-)
-		end)
-		if o then
-			return true
-		end
-	end
+const z = q()
+	const A = math.max(0, z - (g or z))
+	const B = math.max(2.7777777777777777E-4, (os.clock() - h) / 3600)
+	const C = A / B
+	const D = math.max(1, m)
+	const E = math.floor((j / D) * 100)
+	const F = math.floor((k / D) * 100)
+	const G = math.max(0, 100 - E - F)
 
-return false
+const H = ag:JSONEncode{
+		username = "Atlas Dashboard",
+		avatar_url = aj"icon.png",
+		embeds = {
+			{
+				title = `{af.Name} — {if x then "Test Report" else "Hourly Report"}`,
+				color = 0x38BDF8,
+				fields = {
+					{ name = "Current Honey", value = p(z), inline = true },
+					{ name = "Session Gained", value = `+{p(A)}`, inline = true },
+					{ name = "Avg Rate", value = `{p(C)}/h`, inline = true },
+					{ name = "Field", value = ac.FieldName or "None", inline = true },
+					{ name = "Time Split", value = `Gather {E}% • Convert {F}% • Other {G}%`, inline = true },
+					{ name = "Nectars", value = r(), inline = false },
+					{ name = "Planters", value = s(), inline = false },
+					{ name = "Buff Uptimes", value = t(), inline = false },
+				},
+				image = {
+					url = v(),
+				},
+				footer = {
+					text = `Atlas v1.3.1 (Custom) • {#d} pts • {identifyexecutor()}`,
+				},
+			},
+		},
+	}local
+
+I, J =ai({
+		Method = "POST",
+		Url = y,
+		Headers = { ["Content-Type"] = "application/json" },
+		Body = H,
+	}, "Failed to send graph webhook:")
+
+return J == 200 or J == 204
 end
 
-const function m()
-	const n = ad.webhook_url
-	if type(n) ~= "string" or n == "" then
+const function x()
+	const y = ad.webhook_url
+	if type(y) ~= "string" or y == "" then
 		return
 	end
 
-const o = i()
-	const p = ac.FieldName or "None"
-	const q = if ac.Paused
+const z = q()
+	const A = ac.FieldName or "None"
+	const B = if ac.Paused
 		then "PAUSED"
 		elseif ac.Task1 then ac.Task1.Name
 		else "Idle"
 
-const r = ag:JSONEncode{
+const C = ag:JSONEncode{
 		username = "Atlas BSS",
 		avatar_url = aj"icon.png",
 		embeds = {
@@ -50485,9 +50635,10 @@ const r = ag:JSONEncode{
 				title = `{af.Name} — Status Report`,
 				color = 0x294A7A,
 				fields = {
-					{ name = "Honey", value = h(o), inline = true },
-					{ name = "Field", value = p, inline = true },
-					{ name = "Task", value = q, inline = true },
+					{ name = "Honey", value = p(z), inline = true },
+					{ name = "Field", value = A, inline = true },
+					{ name = "Task", value = B, inline = true },
+					{ name = "Nectars", value = r(), inline = false },
 				},
 				footer = {
 					text = `Atlas v1.3.1 (Custom) • {identifyexecutor()}`,
@@ -50498,17 +50649,17 @@ const r = ag:JSONEncode{
 
 ai({
 		Method = "POST",
-		Url = n,
+		Url = y,
 		Headers = { ["Content-Type"] = "application/json" },
-		Body = r,
+		Body = C,
 	}, "Failed to send status webhook:")
 end
 
-(_G )._atlas_send_graph = l
+(_G )._atlas_send_graph = w
 
 ab.Add("webhook_loop", function()
-	j()
-	g = os.clock() + math.max(1, ad.webhook_interval or 5) * 60
+	u()
+	i = os.clock() + math.max(1, ad.webhook_interval or 5) * 60
 
 while ac.Active do
 		task.wait(b)
@@ -50516,15 +50667,15 @@ while ac.Active do
 			break
 		end
 
-j()
+u()
 
-if os.clock() >= g then
-			g = os.clock() + math.max(1, ad.webhook_interval or 5) * 60
+if os.clock() >= i then
+			i = os.clock() + math.max(1, ad.webhook_interval or 5) * 60
 			if ad.webhook then
-				m()
+				x()
 			end
 			if ad.webhook_graph then
-				l(false)
+				w(false)
 			end
 		end
 	end
