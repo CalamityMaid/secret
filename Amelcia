@@ -48930,13 +48930,14 @@ if I then
 			ac.Gyro = nil
 		end
 
+for K in aj do
+			pcall(restorefunction, K)
+			aj[K] = nil
+		end
+
 ag(function()
 			return J.AssemblyLinearVelocity.Magnitude > 0.1
 		end, 2)
-
-for K in aj do
-			restorefunction(K)
-		end
 
 if _G.atlas == o then
 			_G.atlas = nil
@@ -51830,6 +51831,12 @@ ac.OnChange("token_esp", function(p)
 		l()
 	end
 end)
+ac.OnChange("token_esp_list", function()
+	l()
+end)
+ac.OnChange("token_esp_all_loot", function()
+	l()
+end)
 
 ab.Add("token_esp_cleanup", function()
 	while ae.Active do
@@ -51848,6 +51855,12 @@ ab.Add("token_esp_cleanup", function()
 		end
 	end
 	l()
+	if (ag ).OnTokenSpawn == o then
+		(ag ).OnTokenSpawn = nil
+	end
+	if (ag ).OnTokenCollect == k then
+		(ag ).OnTokenCollect = nil
+	end
 end)
 
 return true
