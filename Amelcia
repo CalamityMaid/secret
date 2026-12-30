@@ -51233,72 +51233,101 @@ const af = a.av()
 const ag = 30
 const ah = 22
 
-const function ai(aj)
-const ak = workspace:FindFirstChild"HiddenStickers"
+const function ai()
+const aj= {}
+	const ak = workspace:FindFirstChild"HiddenStickers"
 if not ak then
-		if aj and ae.Notify then
-			ae.Notify("Hidden Stickers", "No HiddenStickers folder found")
+		return aj
+	end
+
+for b, c in ak:GetChildren() do
+		const d = c:FindFirstChildOfClass"ClickDetector"
+if d and c:IsA"BasePart"then
+			const e = c:FindFirstChildOfClass"Decal"or c:FindFirstChildOfClass"Texture"
+const f = c.Transparency < 1 or (e ~= nil and e.Transparency < 1)
+			if d.MaxActivationDistance > 0 and f then
+				table.insert(aj, { Part = c, CD = d })
+			end
+		end
+	end
+
+return aj
+end
+
+const function aj(ak, b)
+const c = ai()
+	if #c == 0 then
+		if ak and ae.Notify then
+			ae.Notify("Hidden Stickers", "No hidden stickers available right now")
 		end
 		return 0
 	end
 
 if not fireclickdetector then
-		if aj and ae.Notify then
+		if ak and ae.Notify then
 			ae.Notify("Hidden Stickers", "Executor missing fireclickdetector")
 		end
 		return 0
 	end
 
-local b = 0
-	for c, d in ak:GetChildren() do
-		if not ae.Active or ae.Paused then
+const d = ae.Paused
+	if b then
+		ae.Paused = true
+		ae.Context.Cancelled = true
+		task.wait(0.25)
+	end
+
+local e = 0
+	for f, g in c do
+		if not ae.Active or (not b and ae.Paused) then
 			break
 		end
-		const e = d:FindFirstChildOfClass"ClickDetector"
-if e and d:IsA"BasePart"then
 
-const f = d:FindFirstChildOfClass"Decal"or d:FindFirstChildOfClass"Texture"
-const g = d.Transparency < 1 or (f ~= nil and f.Transparency < 1)
-			if e.MaxActivationDistance <= 0 or not g then
+const h = g.Part
+		const i = g.CD
+		if not h.Parent or not i.Parent then
+			continue
+		end
+
+const j = ae.Root
+		if j and (j.Position - h.Position).Magnitude > ah then
+			const k = af.Move(h.Position, "HiddenSticker", nil, true)
+			if not k then
 				continue
 			end
+		end
 
-const h = ae.Root
-			if h and (h.Position - d.Position).Magnitude > ah then
-				const i = af.Move(d.Position, "HiddenSticker", nil, true)
-				if not i then
-					continue
-				end
-			end
-
-if (ae.Root.Position - d.Position).Magnitude <= ah + 8 then
-				const i = pcall(fireclickdetector, e)
-				if i then
-					b += 1
-					task.wait(0.8 + math.random() * 0.5)
-				end
+if ae.Root and (ae.Root.Position - h.Position).Magnitude <= ah + 8 then
+			const k = pcall(fireclickdetector, i)
+			if k then
+				e += 1
+				task.wait(0.8 + math.random() * 0.5)
 			end
 		end
 	end
 
-if ae.Notify and (b > 0 or aj) then
+if b then
+		ae.Paused = d
+	end
+
+if ae.Notify and (e > 0 or ak) then
 		ae.Notify(
 			"Hidden Stickers",
-			if b > 0 then `Collected {b} hidden sticker(s)!` else "No hidden stickers reachable right now"
+			if e > 0 then `Collected {e}/{#c} hidden sticker(s)!` else "No hidden stickers reachable right now"
 		)
 	end
 
-return b
+return e
 end
 
 ac.OnChange("hidden_stickers_now", function()
-	ai(true)
+	aj(true, true)
 end)
 
 ab.Add("hidden_stickers_loop", function()
 	while ae.Active do
 		if ad.hidden_stickers and not ae.Paused then
-			ai(false)
+			aj(false, false)
 		end
 		task.wait(ag)
 	end
