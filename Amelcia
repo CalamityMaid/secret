@@ -40491,34 +40491,63 @@ b("hide_bss_ui", function(o)
 		g.PlayerGui.ScreenGui.Enabled = not o
 	end)
 
-b("disable_3d_rendering", function(o)
-		game:GetService"RunService":Set3dRenderingEnabled(not o)
+local o
+b("disable_3d_rendering", function(p)
+		game:GetService"RunService":Set3dRenderingEnabled(not p)
+
+if p then
+			if not o or not o.Parent then
+				const q = Instance.new"ScreenGui"
+q.Name = "AtlasBlackScreen"
+				q.IgnoreGuiInset = true
+				q.ResetOnSpawn = false
+				q.DisplayOrder = -1E3
+q.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+const r = Instance.new"Frame"
+r.Size = UDim2.fromScale(1, 1)
+				r.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+				r.BorderSizePixel = 0
+				r.Active = false
+				r.Parent = q
+
+const s = gethui and gethui() or g:FindFirstChild"PlayerGui"
+if s then
+					q.Parent = s
+				end
+				o = q
+			else
+				o.Enabled = true
+			end
+		elseif o then
+			o.Enabled = false
+		end
 	end)
 
-local o
 local p
 local q
+local r
 
-b("hide_main", function(r)
-		if r and not c.Get"hide_main"then
-			const s = j.Cache()
-			const t = workspace.Terrain
+b("hide_main", function(s)
+		if s and not c.Get"hide_main"then
+			const t = j.Cache()
+			const u = workspace.Terrain
 
-p = settings().Rendering.QualityLevel
+q = settings().Rendering.QualityLevel
 			settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
 
-q = s.Settings.PollenPopUps ~= false
-			if q then
-				s.Settings.PollenPopUps = false
+r = t.Settings.PollenPopUps ~= false
+			if r then
+				t.Settings.PollenPopUps = false
 				j.Event.PlayerSettingsEvent("PollenPopUps", false)
 			end
 
-o = {
-				[t] = {
-					WaterWaveSize = t.WaterWaveSize,
-					WaterWaveSpeed = t.WaterWaveSpeed,
-					WaterReflectance = t.WaterReflectance,
-					WaterTransparency = t.WaterTransparency,
+p = {
+				[u] = {
+					WaterWaveSize = u.WaterWaveSize,
+					WaterWaveSpeed = u.WaterWaveSpeed,
+					WaterReflectance = u.WaterReflectance,
+					WaterTransparency = u.WaterTransparency,
 				},
 				[i] = {
 					GlobalShadows = i.GlobalShadows,
@@ -40528,10 +40557,10 @@ o = {
 				},
 			}
 
-t.WaterWaveSize = 0
-			t.WaterWaveSpeed = 0
-			t.WaterReflectance = 0
-			t.WaterTransparency = 0
+u.WaterWaveSize = 0
+			u.WaterWaveSpeed = 0
+			u.WaterReflectance = 0
+			u.WaterTransparency = 0
 
 i.GlobalShadows = false
 			i.FogEnd = math.huge
@@ -40544,22 +40573,22 @@ c.Add("hide_main", i.Changed:Connect(function()
 				i.FogStart = math.huge
 				i.Brightness = 0
 			end))
-		elseif not r and o and p and q ~= nil then
+		elseif not s and p and q and r ~= nil then
 			c.Disconnect"hide_main"
 
-for s, t in o do
-				for u, v in t do
-					(s )[u] = v
+for t, u in p do
+				for v, w in u do
+					(t )[v] = w
 				end
 			end
 
-o = nil
-			settings().Rendering.QualityLevel = p
+p = nil
+			settings().Rendering.QualityLevel = q
 
-const s = j.Cache()
-			if s.Settings.PollenPopUps ~= q then
-				s.Settings.PollenPopUps = q
-				j.Event.PlayerSettingsEvent("PollenPopUps", q)
+const t = j.Cache()
+			if t.Settings.PollenPopUps ~= r then
+				t.Settings.PollenPopUps = r
+				j.Event.PlayerSettingsEvent("PollenPopUps", r)
 			end
 		end
 	end)
