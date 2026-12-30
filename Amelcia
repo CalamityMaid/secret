@@ -50656,39 +50656,45 @@ const ai = ac.Honeycomb.Value
 	const b = workspace.Planters
 	const c = workspace.Sprouts
 	const d = workspace.Toys
+	const e = workspace:FindFirstChild"Decorations"
+const f = if e then e:FindFirstChild"JumpGames"else nil
+	const g = if e then e:FindFirstChild"35ZoneCave"else nil
 
-for e, f in workspace:GetDescendants() do
+for h, i in workspace:GetDescendants() do
 		if
-			f:IsA"BasePart"
-or f:IsA"Part"
-or f:IsA"WedgePart"
-or f:IsA"TrussPart"
-or f:IsA"UnionOperation"
-or f:IsA"SpawnLocation"
+			i:IsA"BasePart"
+or i:IsA"Part"
+or i:IsA"WedgePart"
+or i:IsA"TrussPart"
+or i:IsA"UnionOperation"
+or i:IsA"SpawnLocation"
 then
-			if f.CollisionGroup == "BoostBallBarrier" then
-				f:Destroy()
+			if i.CollisionGroup == "BoostBallBarrier" then
+				i:Destroy()
 			else
-				f.Material = Enum.Material.Plastic
-				f.Reflectance = 0
+				i.Material = Enum.Material.Plastic
+				i.Reflectance = 0
 			end
 		elseif
-			(f:IsA"Decal"or f:IsA"Texture")
-			and f.Texture ~= "rbxassetid://3581259086"
-			and not f:IsDescendantOf(d)
-			and (not ai or not f:IsDescendantOf(ai))
-			and (not aj or not f:IsDescendantOf(aj))
-			and not f:IsDescendantOf(ak)
+			(i:IsA"Decal"or i:IsA"Texture")
+			and i.Texture ~= "rbxassetid://3581259086"
+			and not i:IsDescendantOf(d)
+			and (not ai or not i:IsDescendantOf(ai))
+			and (not aj or not i:IsDescendantOf(aj))
+			and (not f or not i:IsDescendantOf(f))
+			and (not g or not i:IsDescendantOf(g))
+			and not string.find(string.lower(i.Name), "moon", 1, true)
+			and not i:IsDescendantOf(ak)
 		then
-			f:Destroy()
+			i:Destroy()
 		elseif
-			f.ClassName == "ParticleEmitter"
-			and f.Name ~= "PuffshroomSpores"
-			and not f:IsDescendantOf(ak)
-			and not f:IsDescendantOf(b)
-			and not f:IsDescendantOf(c)
+			i.ClassName == "ParticleEmitter"
+			and i.Name ~= "PuffshroomSpores"
+			and not i:IsDescendantOf(ak)
+			and not i:IsDescendantOf(b)
+			and not i:IsDescendantOf(c)
 		then
-			f:Destroy()
+			i:Destroy()
 		end
 	end
 end
@@ -50785,7 +50791,6 @@ if f then
 
 for g, h in
 			{
-				"35ZoneCave",
 				"BubbleWandChimney",
 				"TreatBooth",
 				"Coconut Field",
@@ -50793,7 +50798,6 @@ for g, h in
 				"Pine Tree",
 				"SpiderCave",
 				"Petal Shop",
-				"JumpGames",
 				"PEggMaze",
 			}
 		do
