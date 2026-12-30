@@ -51676,119 +51676,125 @@ const function l()
 	end
 end
 
-const function m(n, o)
+const m= {
+Snowflake=true,
+Honey=true,
+Treat=true,
+}
+
+const function n(o, p)
 if not ad.token_esp then
 		return false, "", false
 	end
 
-const p = ad.token_esp_list
-	const q = function(q)
-return type(p) == "table" and p[q] == true
+const q = ad.token_esp_list
+	const r = function(r)
+return type(q) == "table" and q[r] == true
 	end
 
-if o then
-		if ad.token_esp_all_loot or q"Sticker"then
+if p then
+		if ad.token_esp_all_loot or r"Sticker"then
 			return true, "Sticker", true
 		end
 		return false, "", false
 	end
 
-const r = d[n]
-	if r and q(r) then
-		return true, r, e[n] == true
+const s = d[o]
+	if s and r(s) then
+		return true, s, e[o] == true
 	end
 
-if ad.token_esp_all_loot and e[n] then
-		return true, r or "Loot", true
+if ad.token_esp_all_loot and e[o] and not (s and m[s]) then
+		return true, s or "Loot", true
 	end
 
 return false, "", false
 end
 
-const function n(o, p, q, r, s)
+const function o(p, q, r, s, t)
 	if not ae.Active or not ad.token_esp then
 		return
 	end
 
-const t, u, v = m(r, s)
-	if not t then
+const u, v, w = n(s, t)
+	if not u then
 		return
 	end
 
-const w = j()
-	if not w then
+const x = j()
+	if not x then
 		return
 	end
 
-k(o)
+k(p)
 
-const x = Instance.new"Part"
-x.Name = `TokenESP_{o}`
-	x.Anchored = true
-	x.CanCollide = false
-	x.CanQuery = false
-	x.CanTouch = false
-	x.Transparency = 1
-	x.Size = Vector3.new(0.2, 0.2, 0.2)
-	x.Position = p + Vector3.new(0, 1.5, 0)
-	x.Parent = w
-
-const y = Instance.new"BillboardGui"
-y.Name = "ESP"
-	y.Adornee = x
-	y.Size = UDim2.fromOffset(72, 46)
-	y.StudsOffset = Vector3.new(0, 1.2, 0)
-	y.AlwaysOnTop = true
-	y.LightInfluence = 0
+const y = Instance.new"Part"
+y.Name = `TokenESP_{p}`
+	y.Anchored = true
+	y.CanCollide = false
+	y.CanQuery = false
+	y.CanTouch = false
+	y.Transparency = 1
+	y.Size = Vector3.new(0.2, 0.2, 0.2)
+	y.Position = q + Vector3.new(0, 1.5, 0)
 	y.Parent = x
 
-const z = Instance.new"ImageLabel"
-z.BackgroundColor3 = Color3.fromRGB(16, 20, 28)
-	z.BackgroundTransparency = 0.25
-	z.Size = UDim2.fromOffset(26, 26)
-	z.AnchorPoint = Vector2.new(0.5, 0)
-	z.Position = UDim2.new(0.5, 0, 0, 0)
-	z.Image = r
+const z = Instance.new"BillboardGui"
+z.Name = "ESP"
+	z.Adornee = y
+	z.Size = UDim2.fromOffset(72, 46)
+	z.StudsOffset = Vector3.new(0, 1.2, 0)
+	z.AlwaysOnTop = true
+	z.LightInfluence = 0
 	z.Parent = y
 
-const A = Instance.new"UICorner"
-A.CornerRadius = UDim.new(1, 0)
+const A = Instance.new"ImageLabel"
+A.BackgroundColor3 = Color3.fromRGB(16, 20, 28)
+	A.BackgroundTransparency = 0.25
+	A.Size = UDim2.fromOffset(26, 26)
+	A.AnchorPoint = Vector2.new(0.5, 0)
+	A.Position = UDim2.new(0.5, 0, 0, 0)
+	A.Image = s
 	A.Parent = z
 
-const B = Instance.new"UIStroke"
-B.Thickness = 1.5
-	B.Color = if s
+const B = Instance.new"UICorner"
+B.CornerRadius = UDim.new(1, 0)
+	B.Parent = A
+
+const C = Instance.new"UIStroke"
+C.Thickness = 1.5
+	C.Color = if t
 		then Color3.fromRGB(255, 110, 255)
-		elseif v then Color3.fromRGB(255, 215, 75)
+		elseif w then Color3.fromRGB(255, 215, 75)
 		else Color3.fromRGB(95, 215, 255)
-	B.Parent = z
+	C.Parent = A
 
-const C = Instance.new"TextLabel"
-C.BackgroundTransparency = 1
-	C.Size = UDim2.new(1, 20, 0, 14)
-	C.AnchorPoint = Vector2.new(0.5, 0)
-	C.Position = UDim2.new(0.5, 0, 0, 27)
-	C.Font = Enum.Font.GothamBold
-	C.TextSize = 10
-	C.TextColor3 = if s
+const D = Instance.new"TextLabel"
+D.BackgroundTransparency = 1
+	D.Size = UDim2.new(1, 20, 0, 14)
+	D.AnchorPoint = Vector2.new(0.5, 0)
+	D.Position = UDim2.new(0.5, 0, 0, 27)
+	D.Font = Enum.Font.GothamBold
+	D.TextSize = 10
+	D.TextColor3 = if t
 		then Color3.fromRGB(255, 160, 255)
-		elseif v then Color3.fromRGB(255, 230, 120)
+		elseif w then Color3.fromRGB(255, 230, 120)
 		else Color3.fromRGB(220, 240, 255)
-	C.TextStrokeTransparency = 0.35
-	C.Text = u
-	C.Parent = y
+	D.TextStrokeTransparency = 0.35
+	D.Text = v
+	D.Parent = z
 
-h[o] = {
-		Part = x,
-		End = os.clock() + q,
+h[p] = {
+		Part = y,
+		End = os.clock() + r,
 	}
 end
 
-(ag ).OnTokenSpawn = n;
+(ag ).OnTokenSpawn = o;
 (ag ).OnTokenCollect = k
 
-ac.OnChange("token_esp", function(o)
-	if not o then
+ac.OnChange("token_esp", function(p)
+	if not p then
 		l()
 	end
 end)
@@ -51802,10 +51808,10 @@ ab.Add("token_esp_cleanup", function()
 			end
 			continue
 		end
-		const o = os.clock()
-		for p, q in h do
-			if o >= q.End then
-				k(p)
+		const p = os.clock()
+		for q, r in h do
+			if p >= r.End then
+				k(q)
 			end
 		end
 	end
