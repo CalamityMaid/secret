@@ -53579,92 +53579,142 @@ end a.cD=function()local ab=a.cache.cD if not ab then ab={c=aa()}a.cache.cD=ab e
 const ab = a.a()
 const ac = ab.LocalPlayer
 const ad = ab.HttpService
+const ae = a.d()
 
-const ae = "147gamer147"
-const af = "atlas/_sync.json"
-const ag = 20
-const ah = 1.5
-const ai = 30
+const af = "147gamer147"
+const ag = "atlas/_sync.json"
+const ah = 20
+const ai = 1.5
+const aj = 30
+const ak = 90
+const b = 5
 
-local aj
-local ak = 0
-local b = 0
-local c = false
-local d = 0
-local e
+local c
+local d = -1
+local e = false
+local f = 0
+local g = 0
+local h = false
+local i = 0
+local j = false
+local k = 0
+local l
 
-const function f()
-return ac.Name == ae
+const function m()
+return ac.Name == af
 end
 
-const function g(h)
-	if not f() or not writefile then
+const function n()
+local o = 0
+	pcall(function()
+		const p = ac.CoreStats
+		const q = p.Capacity.Value
+		if q > 0 then
+			o = math.floor((p.Pollen.Value / q) * 100)
+		end
+	end)
+	return o
+end
+
+const function o()
+local p = false
+	pcall(function()
+		const q = ae.Cache().PlayerActiveTimes
+		const r = q and q["Micro Converter"]
+		if type(r) == "number" then
+			p = (workspace:GetServerTimeNow() - r) <= b
+		end
+	end)
+	return p
+end
+
+const function p(q)
+	if not m() or not writefile then
 		return
 	end
 
-const i = os.time()
-	if aj == h and (i - ak) < 4 then
+const r = os.time()
+	const s = n()
+	const t = o()
+	const u = (c ~= q) or (e ~= t) or (math.abs(s - d) >= 5)
+
+if not u and (r - f) < 4 then
 		return
 	end
 
-aj = h
-	ak = i
+c = q
+	d = s
+	e = t
+	f = r
 
 pcall(function()
 		writefile(
-			af,
+			ag,
 			ad:JSONEncode{
-				main = ae,
-				converting = h,
-				updated_at = i,
+				main = af,
+				converting = q,
+				bag_pct = s,
+				micro_active = t,
+				updated_at = r,
 			}
 )
 	end)
 end
 
-const function h()
-if f() or not isfile or not readfile then
-		return false
+const function q()
+	if m() or not isfile or not readfile then
+		return false, 0, false
 	end
 
-const i = os.clock()
-	if (i - b) >= ah then
-		b = i
+const r = os.clock()
+	if (r - g) >= ai then
+		g = r
 		pcall(function()
-			if isfile(af) then
-				const j = readfile(af)
-				const k = ad:JSONDecode(j)
-				if type(k) == "table" then
-					c = k.converting == true
-					d = if type(k.updated_at) == "number" then k.updated_at else 0
+			if isfile(ag) then
+				const s = readfile(ag)
+				const t = ad:JSONDecode(s)
+				if type(t) == "table" then
+					h = t.converting == true
+					i = if type(t.bag_pct) == "number" then t.bag_pct else 0
+					j = t.micro_active == true
+					k = if type(t.updated_at) == "number" then t.updated_at else 0
 				end
 			end
 		end)
 	end
 
-if not c then
-		return false
+if (os.time() - k) > ah then
+		return false, 0, false
 	end
 
-return (os.time() - d) <= ag
+return h, i, j
 end
 
-const function i()
-if f() then
+const function r()local
+s=q()
+	return s
+end
+
+const function s()
+if m() then
 		return false
 	end
 
-if not h() then
-		e = nil
+const u, v, w = q()
+
+const x = u or (v >= ak and not w)
+
+if not x then
+		l = nil
 		return false
 	end
 
-const j = os.clock()
-	if not e then
-		e = j
+const y = os.clock()
+	if not l then
+		l = y
 	end
 
-if (j - e) >= ai then
+if (y - l) >= aj then
 		return false
 	end
 
@@ -53672,10 +53722,11 @@ return true
 end
 
 return {
-	IsMain = f,
-	ReportMainConverting = g,
-	IsMainConverting = h,
-	ShouldAltDelayConvert = i,
+	IsMain = m,
+	ReportMainConverting = p,
+	IsMainConverting = r,
+	ReadMainState = q,
+	ShouldAltDelayConvert = s,
 }
 end a.cE=function()local ab=a.cache.cE if not ab then ab={c=aa()}a.cache.cE=ab end return ab.c end end do local function aa()a.b()
 
@@ -53744,10 +53795,10 @@ const function s()
 				return false
 			end
 
-const t = o.X - p.Position.X
-			const u = o.Z - p.Position.Z
-			const v = t * t + u * u
-			return v >= 81
+const u = o.X - p.Position.X
+			const v = o.Z - p.Position.Z
+			const w = u * u + v * v
+			return w >= 81
 		end
 
 if not g(s, 4) or e.Cancelled or e.Cancelled2 then
@@ -53776,38 +53827,38 @@ const function o(
 	q,
 	r,
 	s,
-	t
+	u
 )
-const u = d.FieldName
-	if not u or ae.GetBuffInfo"Festive Blessing"then
+const v = d.FieldName
+	if not v or ae.GetBuffInfo"Festive Blessing"then
 		return false
 	end
 
-const v = p.Eggs
+const w = p.Eggs
 
-const w = ad.convert_snowflake
+const x = ad.convert_snowflake
 		and r >= ad.convert_snowflake_at
-		and (v.Snowflake or 0) > 0
+		and (w.Snowflake or 0) > 0
 		and (not q.Snowflake or s - q.Snowflake> 3)
 		and not ae.GetBuffInfo"Cool Breeze"
 
-const x = ad.convert_coconut_stand
+const y = ad.convert_coconut_stand
 		and ad.convert_coconut_use
 		and r >= ad.convert_coconut_use_at
-		and (v.Coconut or 0) > 0
+		and (w.Coconut or 0) > 0
 		and (not q.Coconut or s - q.Coconut> 10)
 
-if not (w or x) or ai(t.Position) ~= u then
+if not (x or y) or ai(u.Position) ~= v then
 		return false
 	end
 
-if w then
+if x then
 		ae.Event.PlayerActivesCommand{ Name = "Snowflake" }
 q.Snowflake= s
 		return true
 	end
 
-if x then
+if y then
 		ae.Event.PlayerActivesCommand{ Name = "Coconut" }
 q.Coconut= s
 		return true
@@ -53840,24 +53891,24 @@ if e.Cancelled or e.Cancelled2 then
 		return nil
 	end
 
-const t = k()
-	const u = if r then af() else nil
-	const v = if u then u.PlayerActiveTimes else nil
-	const w = workspace:GetServerTimeNow()
+const u = k()
+	const v = if r then af() else nil
+	const w = if v then v.PlayerActiveTimes else nil
+	const x = workspace:GetServerTimeNow()
 
-if v then
-		const x = v["Micro-Converter"]
-		const y = v.Coconut
+if w then
+		const y = w["Micro-Converter"]
+		const z = w.Coconut
 
-if x and w - x < 5 or y and w - y < 10 then
+if y and x - y < 5 or z and x - z < 10 then
 			return nil
 		end
 	end
 
-const x = d.Character
-	const y = d.Root
+const y = d.Character
+	const z = d.Root
 
-if u and v and o(u, v, t, w, y) then
+if v and w and o(v, w, u, x, z) then
 		return nil
 	end
 
@@ -53873,20 +53924,20 @@ or ae.GetBuffInfo"Festive Blessing"
 		return nil
 	end
 
-if s and t > 0 then
+if s and u > 0 then
 		return "honey"
 	end
 
-const z = if ad.convert_balloon then af().HiveBalloon else nil
+const A = if ad.convert_balloon then af().HiveBalloon else nil
 
-if s and z and n() then
+if s and A and n() then
 		return "balloon"
 	end
 
-if z then
-		const A = ae.GetBuffInfo"Balloon Blessing"
-if not A or 3600 - (w - A) <= ad.convert_balloon_at * 60 then
-			return p(r, x, v)
+if A then
+		const B = ae.GetBuffInfo"Balloon Blessing"
+if not B or 3600 - (x - B) <= ad.convert_balloon_at * 60 then
+			return p(r, y, w)
 		end
 	end
 
@@ -53895,17 +53946,17 @@ if ad.convert_wait and (not j or os.clock() - j < ad.convert_wait_time) then
 	end
 
 if
-		(z or ad.convert_honey)
-		and t >= ad.convert_honey_at
+		(A or ad.convert_honey)
+		and u >= ad.convert_honey_at
 		and (
 			not ad.convert_field
 			or j == 0
-			or d.FieldName and ai(y.Position) == d.FieldName
-			or (y.Position - ag.MasterRoomShop).Magnitude < 20
+			or d.FieldName and ai(z.Position) == d.FieldName
+			or (z.Position - ag.MasterRoomShop).Magnitude < 20
 		)
 	then
-		if z and n() then
-			return p(r, x, v)
+		if A and n() then
+			return p(r, y, w)
 		end
 
 if ad.convert_honey and not ae.GetBuffInfo"Festive Blessing"then
@@ -53926,39 +53977,39 @@ end
 
 local r
 
-ac.Add("convert", function(s, t)
+ac.Add("convert", function(s, u)
 	if not r then
 		r = i.Honeycomb.Value
 	end
 
-if not r or (not t and not ad.convert_honey and not ad.convert_balloon) then
+if not r or (not u and not ad.convert_honey and not ad.convert_balloon) then
 		return true
 	end
 
-const u = r.Phase
-	const v = r.Platform.Value
-	const w = q(true, u.Value ~= "Idle")
+const v = r.Phase
+	const w = r.Platform.Value
+	const x = q(true, v.Value ~= "Idle")
 
-if not w and not t then
+if not x and not u then
 		c.ReportMainConverting(false)
 		return true
-	elseif w == "restart" then
+	elseif x == "restart" then
 		c.ReportMainConverting(false)
 		return false
-	elseif w == "wreath" and not t then
+	elseif x == "wreath" and not u then
 		c.ReportMainConverting(true)
 		ac.EnabledTasks.wreath = true
 		return false
 	end
 
-if not t and c.ShouldAltDelayConvert() then
+if not u and c.ShouldAltDelayConvert() then
 		return true
 	end
 
 c.ReportMainConverting(true)
 
-const x = d.Console
-x.Status(true, "Converting", if t then "honey for rbc" else w)
+const y = d.Console
+y.Status(true, "Converting", if u then "honey for rbc" else x)
 
 while q(nil, true) and h.Heartbeat:Wait() do
 		if not ak(i.SpawnPos.Value.Position, "Hive") then
@@ -53970,25 +54021,25 @@ if ad.convert_balloon and ad.convert_enzymes and af().HiveBalloon then
 		end
 
 if ad.convert_cool_breeze and not ae.GetBuffInfo"Cool Breeze"then
-			const y = af()
-			const z = y.PlayerActiveTimes
-			const A = workspace:GetServerTimeNow()
+			const z = af()
+			const A = z.PlayerActiveTimes
+			const B = workspace:GetServerTimeNow()
 
-if (y.Eggs.Snowflake or 0) > 0 and (not z.Snowflake or A - z.Snowflake> 3) then
+if (z.Eggs.Snowflake or 0) > 0 and (not A.Snowflake or B - A.Snowflake> 3) then
 				ae.Event.PlayerActivesCommand{ Name = "Snowflake" }
-z.Snowflake= A
+A.Snowflake= B
 			end
 		end
 
-if v and u.Value == "Idle" then
-			ae.Button("Hives", nil, i, v)
+if w and v.Value == "Idle" then
+			ae.Button("Hives", nil, i, w)
 
 g(function()
-				return u.Value == "Idle"
+				return v.Value == "Idle"
 			end, 2)
 
-if u.Value == "Idle" then
-				x.Error"Failed to press convert button"
+if v.Value == "Idle" then
+				y.Error"Failed to press convert button"
 end
 		end
 
@@ -54646,27 +54697,27 @@ if not next(m) then
 local q
 				local r, s
 
-for t, u in m do
-					if u.Touched or u.Field ~= e or n[t] then
+for u, v in m do
+					if v.Touched or v.Field ~= e or n[u] then
 						continue
 					end
 
-const v = u.Position
-					const w = v.X - p.X
-					const x = v.Z - p.Z
-					const y = w * w + x * x
+const w = v.Position
+					const x = w.X - p.X
+					const y = w.Z - p.Z
+					const z = x * x + y * y
 
-if u.End - os.clock() - 0.5 < math.sqrt(y) / o then
+if v.End - os.clock() - 0.5 < math.sqrt(z) / o then
 						continue
 					end
 
-if s and y >= s or d.Avoid and ah(d.Avoid, p, v) then
+if s and z >= s or d.Avoid and ah(d.Avoid, p, w) then
 						continue
 					end
 
-q = t
-					r = v
-					s = y
+q = u
+					r = w
+					s = z
 				end
 
 if r then
@@ -54687,23 +54738,23 @@ const n = m.BuffToken
 local p
 		local q, r
 
-for s, t in n do
-			const u = t.Pos
-			if t.Name ~= "Precision" or not d.IgnoreHeight and math.abs(u.Y - o.Y) > 6 then
+for s, u in n do
+			const v = u.Pos
+			if u.Name ~= "Precision" or not d.IgnoreHeight and math.abs(v.Y - o.Y) > 6 then
 				continue
 			end
 
-const v = u.X - o.X
-			const w = u.Z - o.Z
-			const x = v * v + w * w
+const w = v.X - o.X
+			const x = v.Z - o.Z
+			const y = w * w + x * x
 
-if r and x >= r or d.Avoid and ah(d.Avoid, o, u) then
+if r and y >= r or d.Avoid and ah(d.Avoid, o, v) then
 				continue
 			end
 
 p = s
-			q = u
-			r = x
+			q = v
+			r = y
 		end
 
 if q and not ak(q, 4, n, p, true) then
@@ -54731,31 +54782,31 @@ const p = g.X * 0.5
 	const q = g.Z * 0.5
 
 local r = 0
-	local s, t
+	local s, u
 
-for u = f.X - p, f.X + p, 3 do
-		for v = f.Z - q, f.Z + q, 3 do
-			local w = 0
+for v = f.X - p, f.X + p, 3 do
+		for w = f.Z - q, f.Z + q, 3 do
 			local x = 0
+			local y = 0
 
-for y in m do
-				const z = y.X - u
-				const A = y.Z - v
-				const B = z * z + A * A
+for z in m do
+				const A = z.X - v
+				const B = z.Z - w
+				const C = A * A + B * B
 
-if B <= c then
-					w += 1
-					x += B
+if C <= c then
+					x += 1
+					y += C
 				end
 			end
 
 if
-				(w > r or t and w == r and w > 0 and x < t)
-				and not (d.Avoid and ah(d.Avoid, n, Vector3.new(u, o, v)))
+				(x > r or u and x == r and x > 0 and y < u)
+				and not (d.Avoid and ah(d.Avoid, n, Vector3.new(v, o, w)))
 			then
-				t = x
-				r = w
-				s = Vector3.new(u, 0, v)
+				u = y
+				r = x
+				s = Vector3.new(v, 0, w)
 			end
 		end
 	end
@@ -54925,62 +54976,62 @@ const m = ac.Humanoid.WalkSpeed
 local o, p
 	local q, r
 
-for s, t in ai do
-		if t.Touched or t.Field ~= g or ag[s] then
+for s, u in ai do
+		if u.Touched or u.Field ~= g or ag[s] then
 			continue
 		end
 
-local u = "Collect"
+local v = "Collect"
 		if l then
-			u = nil
-			local v = 0
-			const w = ah[s]
+			v = nil
+			local w = 0
+			const x = ah[s]
 
-for x, y in ah do
-				if w == y then
-					v += 1
-					const z = ai[x]
+for y, z in ah do
+				if x == z then
+					w += 1
+					const A = ai[y]
 
-if z and not z.Mark and z.Touched then
-						u = "Collect"
+if A and not A.Mark and A.Touched then
+						v = "Collect"
 					end
 				end
 			end
 
-if not u then
-				if v == 3 and t.Mark then
-					u = "Purple"
+if not v then
+				if w == 3 and u.Mark then
+					v = "Purple"
 				else
-					const x = f.Avoid or {}
-					f.Avoid = x
+					const y = f.Avoid or {}
+					f.Avoid = y
 
-x[t.Position] = 8
+y[u.Position] = 8
 				end
 			end
 		end
 
-if u then
-			const v = t.Position
-			const w = v.X - n.X
-			const x = v.Z - n.Z
-			const y = w * w + x * x
+if v then
+			const w = u.Position
+			const x = w.X - n.X
+			const y = w.Z - n.Z
+			const z = x * x + y * y
 
-if t.End - os.clock() - 0.5 < math.sqrt(y) / m then
+if u.End - os.clock() - 0.5 < math.sqrt(z) / m then
 				continue
 			end
 
 if
-				r and y >= r
-				or f.XFlame and not aj(v, f.Origin, f.Range)
-				or f.Avoid and ak(f.Avoid, n, v)
+				r and z >= r
+				or f.XFlame and not aj(w, f.Origin, f.Range)
+				or f.Avoid and ak(f.Avoid, n, w)
 			then
 				continue
 			end
 
 o = s
-			q = v
-			r = y
-			p = u
+			q = w
+			r = z
+			p = v
 		end
 	end
 
@@ -55079,75 +55130,75 @@ const o = #n
 		local p, q, r = 0, math.huge, math.huge
 
 const s = table.create(o, 1)
-		const t = table.create(o, 0)
-		local u
+		const u = table.create(o, 0)
+		local v
 
-for v = o, 1, -1 do
-			const w = n[v]
-			const x = w.Pos
+for w = o, 1, -1 do
+			const x = n[w]
+			const y = x.Pos
 
-local y = w.EndTime
-			local z = 1
+local z = x.EndTime
+			local A = 1
 
 if k > 0 then
-				for A = v + 1, o do
-					const B = n[A]
-					if B.ArriveTime <= w.EndTime then
+				for B = w + 1, o do
+					const C = n[B]
+					if C.ArriveTime <= x.EndTime then
 						continue
 					end
 
-const C = 1 + s[A]
-					const D = t[A]
+const D = 1 + s[B]
+					const E = u[B]
 
-if not aj(C, D, z, y) then
+if not aj(D, E, A, z) then
 						continue
 					end
 
-const E = ah(x, B.Pos)
-					const F = w.EndTime + E / k
+const F = ah(y, C.Pos)
+					const G = x.EndTime + F / k
 
 if
-						not ai(B, F, g)
-						or m and ag(m, x, B.Pos)
+						not ai(C, G, g)
+						or m and ag(m, y, C.Pos)
 					then
 						continue
 					end
 
-z = C
-					y = D
+A = D
+					z = E
 				end
 			end
 
-s[v] = z
-			t[v] = y
+s[w] = A
+			u[w] = z
 
-if aj(p, q, z, y) then
+if aj(p, q, A, z) then
 				continue
 			end
 
-const A = p == z and q == y
-			const B = ah(j, x)
+const B = p == A and q == z
+			const C = ah(j, y)
 
-const C = if B < i
+const D = if C < i
 				then l
-				elseif k > 0 then l + (B - i + 0.1) / k
+				elseif k > 0 then l + (C - i + 0.1) / k
 				else math.huge
 
 if
-				not ai(w, C, g)
-				or (A and C >= r)
-				or m and ag(m, j, x)
+				not ai(x, D, g)
+				or (B and D >= r)
+				or m and ag(m, j, y)
 			then
 				continue
 			end
 
-u = x
-			p = z
-			q = y
-			r = C
+v = y
+			p = A
+			q = z
+			r = D
 		end
 
-if not u then
+if not v then
 			return true
 		end
 
@@ -55155,7 +55206,7 @@ if h then
 			ak.Priority = h
 		end
 
-if not ad(ak, b, u, e, g) then
+if not ad(ak, b, v, e, g) then
 			return false
 		end
 	end
@@ -55279,21 +55330,21 @@ const s = o[q + 1]
 			end
 
 if p then
-				const t = p[q]
-				if t then
-					af(h, r, t)
-				end
-
-const u = p[q + 1]
+				const u = p[q]
 				if u then
 					af(h, r, u)
+				end
+
+const v = p[q + 1]
+				if v then
+					af(h, r, v)
 				end
 			end
 
 if n then
-				const t = n[q + 1]
-				if t then
-					af(h, r, t)
+				const u = n[q + 1]
+				if u then
+					af(h, r, u)
 				end
 			end
 		end
@@ -55325,19 +55376,19 @@ for o = 1, n - 1 do
 		const p = m[o]
 		const q = h[p]
 		const r = g[p]
-		const s, t, u = r.X, r.Y, r.Z
+		const s, u, v = r.X, r.Y, r.Z
 
-for v = o + 1, n do
-			const w = m[v]
+for w = o + 1, n do
+			const x = m[w]
 
-if not q[w] then
-				const x = g[w]
-				const y = x.X - s
-				const z = x.Y - t
-				const A = x.Z - u
+if not q[x] then
+				const y = g[x]
+				const z = y.X - s
+				const A = y.Y - u
+				const B = y.Z - v
 
-if y * y + z * z + A * A < ad then
-					af(h, p, w)
+if z * z + A * A + B * B < ad then
+					af(h, p, x)
 				end
 			end
 		end
@@ -55506,30 +55557,30 @@ while m and os.clock() < q and d.Heartbeat:Wait() do
 			end
 
 local r, s = 0, 0
-			local t, u, v
+			local u, v, w
 
-for w, x in ah do
+for x, y in ah do
 				s += 1
 
 if
-					not x.Touched
-					and x.Field == n
-					and not ai[w]
-					and not (i.Avoid and af(i.Avoid, o.Position, x.Position))
+					not y.Touched
+					and y.Field == n
+					and not ai[x]
+					and not (i.Avoid and af(i.Avoid, o.Position, y.Position))
 				then
-					const y = x.Position.X - o.Position.X
-					const z = x.Position.Z - o.Position.Z
-					const A = y * y + z * z
+					const z = y.Position.X - o.Position.X
+					const A = y.Position.Z - o.Position.Z
+					const B = z * z + A * A
 
-if x.End - os.clock() - 0.5 < math.sqrt(A) / p then
+if y.End - os.clock() - 0.5 < math.sqrt(B) / p then
 						continue
 					end
 
 r += 1
-					if not v or A < v then
-						u = x.Position
-						v = A
-						t = w
+					if not w or B < w then
+						v = y.Position
+						w = B
+						u = x
 					end
 				end
 			end
@@ -55543,8 +55594,8 @@ e(function()
 
 return true
 			else
-				m = u
-				l = t
+				m = v
+				l = u
 			end
 		end
 	elseif not ae(m, 6, ah, l, nil, true) then
@@ -55669,10 +55720,10 @@ const q = p.Position
 
 const r = q.X - k.X
 		const s = q.Z - k.Z
-		const t = r * r + s * s
+		const u = r * r + s * s
 
 if
-			n and t >= n
+			n and u >= n
 			or h.XFlame and not b(q, h.Origin, h.Range)
 			or h.Avoid and c(h.Avoid, k, q)
 		then
@@ -55681,7 +55732,7 @@ if
 
 l = o
 		m = p
-		n = t
+		n = u
 	end
 
 if not m then
@@ -56322,8 +56373,8 @@ if
 				continue
 			end
 
-const t = ak[o]
-			if t and t.End - i - 0.5 < math.sqrt(s) / h then
+const u = ak[o]
+			if u and u.End - i - 0.5 < math.sqrt(s) / h then
 				continue
 			end
 
@@ -56346,27 +56397,27 @@ if not c.IgnoreHeight and math.abs(s.Y - g.Y) > 6 then
 				continue
 			end
 
-const t = s.X - g.X
-			const u = s.Z - g.Z
-			const v = t * t + u * u
+const u = s.X - g.X
+			const v = s.Z - g.Z
+			const w = u * u + v * v
 
 if
-				m and v >= m
+				m and w >= m
 				or c.XFlame and not ae(s, c.Origin, c.Range)
 				or c.Avoid and af(c.Avoid, g, s)
 			then
 				continue
 			end
 
-const w = ak[r]
-			if w and w.End - i - 0.5 < math.sqrt(v) / h then
+const x = ak[r]
+			if x and x.End - i - 0.5 < math.sqrt(w) / h then
 				continue
 			end
 
 j = p
 			k = r
 			l = s
-			m = v
+			m = w
 		end
 	end
 
@@ -56377,50 +56428,50 @@ if not c.IgnorePrio and not c.IgnorePrioBuff then
 const q = workspace:GetServerTimeNow()
 		const r = m
 
-for s, t in n do
-			if ah.ShouldSkipToken(t.Name) then
+for s, u in n do
+			if ah.ShouldSkipToken(u.Name) then
 				continue
 			end
 
-const u = t.Pos
-			if not c.IgnoreHeight and math.abs(u.Y - g.Y) > 6 then
+const v = u.Pos
+			if not c.IgnoreHeight and math.abs(v.Y - g.Y) > 6 then
 				continue
 			end
 
-const v = u.X - g.X
-			const w = u.Z - g.Z
-			const x = v * v + w * w
+const w = v.X - g.X
+			const x = v.Z - g.Z
+			const y = w * w + x * x
 
-if r and x >= r then
+if r and y >= r then
 				continue
 			end
 
-const y = ag(t.Name)
-			const z = if y then (y.TimerDur - (q - y.TimerStart)) else 0
-			const A = if y then (z / y.TimerDur) else 0
+const z = ag(u.Name)
+			const A = if z then (z.TimerDur - (q - z.TimerStart)) else 0
+			const B = if z then (A / z.TimerDur) else 0
 
 if
-				z > 4
-				or o and A > o
-				or o and A == o and p and x >= p
-				or not ae(u, c.Origin, c.Range)
-				or c.Avoid and af(c.Avoid, g, u)
+				A > 4
+				or o and B > o
+				or o and B == o and p and y >= p
+				or not ae(v, c.Origin, c.Range)
+				or c.Avoid and af(c.Avoid, g, v)
 			then
 				continue
 			end
 
-const B = ak[s]
-			if B and B.End - i - 0.5 < math.sqrt(x) / h then
+const C = ak[s]
+			if C and C.End - i - 0.5 < math.sqrt(y) / h then
 				continue
 			end
 
-o = A
-			p = x
+o = B
+			p = y
 
 j = n
 			k = s
-			l = u
-			m = x
+			l = v
+			m = y
 		end
 	end
 
@@ -56773,28 +56824,28 @@ local p = 0
 	local q, r
 
 for s = f.X - n, f.X + n, 3 do
-		for t = f.Z - o, f.Z + o, 3 do
-			local u = 0
+		for u = f.Z - o, f.Z + o, 3 do
 			local v = 0
+			local w = 0
 
-for w in k do
-				const x = w.X - s
-				const y = w.Z - t
-				const z = x * x + y * y
+for x in k do
+				const y = x.X - s
+				const z = x.Z - u
+				const A = y * y + z * z
 
-if z <= c then
-					u += 1
-					v += z
+if A <= c then
+					v += 1
+					w += A
 				end
 			end
 
 if
-				(u > p or r and u == p and u > 0 and v < r)
-				and not (d.Avoid and ah(d.Avoid, l, Vector3.new(s, m, t)))
+				(v > p or r and v == p and v > 0 and w < r)
+				and not (d.Avoid and ah(d.Avoid, l, Vector3.new(s, m, u)))
 			then
-				r = v
-				p = u
-				q = Vector3.new(s, 0, t)
+				r = w
+				p = v
+				q = Vector3.new(s, 0, u)
 			end
 		end
 	end
@@ -56896,16 +56947,16 @@ local r = 1
 			continue
 		end
 
-const t = n - k[s]
-		const u = o - l[s]
-		const v = t * t + u * u
+const u = n - k[s]
+		const v = o - l[s]
+		const w = u * u + v * v
 
-const w = m[s]
-		const x = p + w
+const x = m[s]
+		const y = p + x
 
-if v < x * x then
+if w < y * y then
 			r += 1
-			q[r] = { x = k[s], z = l[s], radius_sq = w * w }
+			q[r] = { x = k[s], z = l[s], radius_sq = x * x }
 		end
 	end
 
@@ -56934,29 +56985,29 @@ local o = 0
 
 for r = 1, j do
 		const s = k[r]
-		const t = l[r]
-		const u = m[r]
-		local v = n[r]
+		const u = l[r]
+		const v = m[r]
+		local w = n[r]
 
-for w = r + 1, j do
-			const x = s - k[w]
-			const y = t - l[w]
-			const z = x * x + y * y
-			const A = u + m[w]
+for x = r + 1, j do
+			const y = s - k[x]
+			const z = u - l[x]
+			const A = y * y + z * z
+			const B = v + m[x]
 
-if z < A * A then
-				v += 1
-				n[w] += 1
+if A < B * B then
+				w += 1
+				n[x] += 1
 			end
 		end
 
-n[r] = v
+n[r] = w
 
-if v > o then
-			o = v
+if w > o then
+			o = w
 			p = r
 			q = 1
-		elseif v == o then
+		elseif w == o then
 			q += 1
 		end
 	end
@@ -56967,23 +57018,23 @@ if q == 1 then
 
 const r = ac.Root.Position
 	local s = math.huge
-	local t
+	local u
 
-for u = 1, j do
-		if n[u] ~= o then
+for v = 1, j do
+		if n[v] ~= o then
 			continue
 		end
 
-const v = g(i, u, o)
-		const w = d(r, v)
+const w = g(i, v, o)
+		const x = d(r, w)
 
-if not t or w < s then
-			s = w
-			t = v
+if not u or x < s then
+			s = x
+			u = w
 		end
 	end
 
-return t
+return u
 end
 
 const function i(j)
@@ -57067,38 +57118,38 @@ if not f.LootOnly then
 	end
 
 for q, r in p do
-		for s, t in r do
-			if typeof(t) ~= "Vector3" and aj.ShouldSkipToken(t.Name) then
+		for s, u in r do
+			if typeof(u) ~= "Vector3" and aj.ShouldSkipToken(u.Name) then
 				continue
 			end
-			const u = if typeof(t) == "Vector3" then t else t.Pos
+			const v = if typeof(u) == "Vector3" then u else u.Pos
 
-if not f.IgnoreHeight and math.abs(u.Y - i.Y) > 6 then
+if not f.IgnoreHeight and math.abs(v.Y - i.Y) > 6 then
 				continue
 			end
 
-const v = u.X - i.X
-			const w = u.Z - i.Z
-			const x = v * v + w * w
+const w = v.X - i.X
+			const x = v.Z - i.Z
+			const y = w * w + x * x
 
 if
-				h and x >= h
-				or not ag(u, f.Origin, f.Range)
-				or f.Avoid and ai(f.Avoid, i, u)
+				h and y >= h
+				or not ag(v, f.Origin, f.Range)
+				or f.Avoid and ai(f.Avoid, i, v)
 			then
 				continue
 			end
 
-if o or af(u) then
-				const y = d[s]
-				if y and y.End - k - 0.5 < math.sqrt(x) / j then
+if o or af(v) then
+				const z = d[s]
+				if z and z.End - k - 0.5 < math.sqrt(y) / j then
 					continue
 				end
 
 l = r
 				m = s
-				n = u
-				h = x
+				n = v
+				h = y
 			end
 		end
 	end
@@ -57121,36 +57172,36 @@ if f.IgnorePrio or f.IgnoreTokenLink then
 		end
 
 for r, s in q do
-			for t, u in s do
-				if typeof(u) ~= "Vector3" and aj.ShouldSkipToken(u.Name) then
+			for u, v in s do
+				if typeof(v) ~= "Vector3" and aj.ShouldSkipToken(v.Name) then
 					continue
 				end
-				const v = if typeof(u) == "Vector3" then u else u.Pos
-				if not f.IgnoreHeight and math.abs(v.Y - i.Y) > 6 then
+				const w = if typeof(v) == "Vector3" then v else v.Pos
+				if not f.IgnoreHeight and math.abs(w.Y - i.Y) > 6 then
 					continue
 				end
 
-const w = v.X - i.X
-				const x = v.Z - i.Z
-				const y = w * w + x * x
+const x = w.X - i.X
+				const y = w.Z - i.Z
+				const z = x * x + y * y
 
 if
-					h and y >= h
-					or not ag(v, f.Origin, f.Range)
-					or f.Avoid and ai(f.Avoid, i, v)
+					h and z >= h
+					or not ag(w, f.Origin, f.Range)
+					or f.Avoid and ai(f.Avoid, i, w)
 				then
 					continue
 				end
 
-const z = d[t]
-				if z and z.End - k - 0.5 < math.sqrt(y) / j then
+const A = d[u]
+				if A and A.End - k - 0.5 < math.sqrt(z) / j then
 					continue
 				end
 
 l = s
-				m = t
-				n = v
-				h = y
+				m = u
+				n = w
+				h = z
 			end
 		end
 	end
@@ -57170,10 +57221,10 @@ local k
 
 if f.NoField then
 		for o, p in c do
-			const q, r, s, t = e(f, p, n, h, i, j)
+			const q, r, s, u = e(f, p, n, h, i, j)
 
 if s then
-				k, l, m, n = q, r, s, t
+				k, l, m, n = q, r, s, u
 			end
 		end
 	else
@@ -57321,8 +57372,8 @@ if not r then
 					continue
 				end
 
-for s, t in r do
-					if not ai(t.Position, 4) then
+for s, u in r do
+					if not ai(u.Position, 4) then
 						return false
 					end
 				end
@@ -57343,13 +57394,13 @@ for p = 1, ak do
 			const r = e.Z + math.random(-o, o)
 
 const s = q - l.X
-			const t = r - l.Z
-			const u = s * s + t * t
+			const u = r - l.Z
+			const v = s * s + u * u
 
-if u > 36 and u < k then
-				const v = Vector3.new(q, 0, r)
-				if m or ad(v) then
-					return ai(v, 4)
+if v > 36 and v < k then
+				const w = Vector3.new(q, 0, r)
+				if m or ad(w) then
+					return ai(w, 4)
 				end
 			end
 		end
