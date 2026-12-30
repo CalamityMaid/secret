@@ -50519,44 +50519,61 @@ end
 const function v()
 const w= {}
 	const x= {}
+	local y = 0
 
 if #d == 0 then
-		const y = os.date"*t"
-table.insert(w, if y then string.format("%02d:%02d", y.hour, y.min) else "Now")
+		const z = os.date"*t"
+table.insert(w, if z then string.format("%02d:%02d", z.hour, z.min) else "Now")
 		table.insert(x, 0)
 	else
-		for y, z in d do
-			table.insert(w, z.label)
-			table.insert(x, z.rate)
+		for z, A in d do
+			table.insert(w, A.label)
+			table.insert(x, A.rate)
+			if A.rate > y then
+				y = A.rate
+			end
 		end
 	end
 
-const y = ag:JSONEncode{
+const z = if y >= 1e12 then 1e12 elseif y >= 1e9 then 1e9 elseif y >= 1e6 then 1e6 else 1
+	const A = if y >= 1e12 then "T/h" elseif y >= 1e9 then "B/h" elseif y >= 1e6 then "M/h" else "/h"
+	const B= {}
+	for C, D in x do
+		table.insert(B, math.floor((D / z) * 100) / 100)
+	end
+
+const C = ag:JSONEncode{
 		type = "line",
 		data = {
 			labels = w,
 			datasets = {
 				{
-					label = "Honey / Hour",
-					data = x,
+					label = `Honey ({A})`,
+					data = B,
 					borderColor = "#38bdf8",
 					backgroundColor = "rgba(56,189,248,0.18)",
 					fill = true,
 					tension = 0.28,
-					pointRadius = 2,
+					pointRadius = 3,
 				},
 			},
 		},
 		options = {
-			legend = { labels = { fontColor = "#e6edf7" } },
+			legend = { labels = { fontColor = "#e6edf7", fontSize = 13 } },
 			scales = {
 				xAxes = { { ticks = { fontColor = "#8ea0ba" }, gridLines = { color = "rgba(255,255,255,0.06)" } } },
-				yAxes = { { ticks = { fontColor = "#8ea0ba" }, gridLines = { color = "rgba(255,255,255,0.08)" } } },
+				yAxes = {
+					{
+						ticks = { fontColor = "#8ea0ba", beginAtZero = true },
+						scaleLabel = { display = true, labelString = A, fontColor = "#8ea0ba" },
+						gridLines = { color = "rgba(255,255,255,0.08)" },
+					},
+				},
 			},
 		},
 	}
 
-return `https://quickchart.io/chart?w=760&h=360&bkg=%23101114&c={ag:UrlEncode(y)}`
+return `https://quickchart.io/chart?w=760&h=360&bkg=%23101114&c={ag:UrlEncode(C)}`
 end
 
 const function w(x)
