@@ -2508,9 +2508,19 @@ const r= {
 const function s()
 	const t = d.Gyro
 	if t then
-		d.Humanoid.AutoRotate = true
 		t:Destroy()
 		d.Gyro = nil
+	end
+	const u = d.Root
+	if u then
+		for v, w in u:GetChildren() do
+			if w:IsA"BodyGyro"then
+				w:Destroy()
+			end
+		end
+	end
+	if d.Humanoid then
+		d.Humanoid.AutoRotate = true
 	end
 end
 
