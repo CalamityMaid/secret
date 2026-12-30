@@ -53186,7 +53186,7 @@ SkipMask = true,
 if not q then
 		r.SkipFlower = true
 		r.Origin = p
-		r.Range = if o == "Wind Shrine" then 50 else 25
+		r.Range = if o == "Wind Shrine" then 50 elseif o == "Stockings" then 40 else 25
 
 r.NoField = true
 		r.IgnorePrio = true
@@ -53197,7 +53197,7 @@ if o == "Onett's Lid Art" then
 	end
 
 const s = table.clone(ae)
-	const t = os.clock() + (if q then 35 else 5)
+	const t = os.clock() + (if q then 35 elseif o == "Stockings" then 10 else 5)
 
 while not ae.Cancelled and ad.Active and af.autofarm and os.clock() < t do
 		ak(r)
@@ -53219,6 +53219,7 @@ end
 
 const function o(p)
 	if p == "Stockings" then
+		task.wait(1.8)
 		return
 	end
 
