@@ -58227,7 +58227,12 @@ const h = workspace:GetServerTimeNow()
 		const k = aj.GetBuffTile(i)
 		if k and k.TimerDur and k.TimerStart then
 			const l = k.TimerDur - (h - k.TimerStart)
-			if l > 0 and l <= j then
+			local m = j
+			if i == "Haste" then
+				const n = if type(k.Combo) == "number" then k.Combo else 0
+				m = if n < 6 then 10 elseif n >= 10 then 5 else 6
+			end
+			if l > 0 and l <= m then
 				return true
 			end
 		end
