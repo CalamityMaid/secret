@@ -46125,26 +46125,30 @@ ab.Switch("Hide Particles", "hide_particles", false),
 ab.Switch("Hide Duped Tokens", "hide_duped_tokens", false),
 		ab.Switch("Hide Blooms", "hide_blooms", false),
 		ab.Switch("Hide Marks", "hide_marks", false),
-		ab.Switch("Destroy Bees", "hide_bees", false),
-		ab.Switch("Destroy Flowers", "hide_flowers", false, {
-			Confirm = "Turn this off and rejoin to restore flowers. Press again within 4 seconds to confirm.",
-			ConfirmOn = "Enable",
-		}),
-		ab.Switch("Destroy Balloons", "hide_balloons", false),
-		ab.Switch("Destroy Textures", "hide_textures", false, {
-			Confirm = "Turn this off and rejoin to restore textures. Press again within 4 seconds to confirm.",
-			ConfirmOn = "Enable",
-		}),
-		ab.Switch("Destroy Decorations", "hide_decorations", false, {
-			Confirm = "Turn this off and rejoin to restore decorations. Press again within 4 seconds to confirm.",
-			ConfirmOn = "Enable",
-		}),
-		ab.Switch("Hide Other Players", "hide_other_players", false),
+		ab.Switch("Hide Bees", "hide_bees", false),
+		ab.Switch("Hide Flowers", "hide_flowers", false),
+		ab.Switch("Hide Balloons", "hide_balloons", false),
 		ab.Switch("Hide BSS UI", "hide_bss_ui", false),
 		ab.Switch("Disable 3D Rendering", "disable_3d_rendering", false, {
 			Tooltip = "Stops drawing 3D frames to massively cut GPU usage and heat while AFK",
 		}),
 		ab.Switch("Anti Lag", "hide_main", false),
+	}, { Right = true, Enabled_D = true }),
+
+ab.Folder("Destroy", {
+		ab.Switch("Destroy Textures", "hide_textures", false, {
+			Confirm = "Turn this off and rejoin to restore textures. Press again within 4 seconds to confirm.",
+			ConfirmOn = "Enable",
+			Tooltip = "Requires rejoin to restore destroyed textures and decals",
+		}),
+		ab.Switch("Destroy Decorations", "hide_decorations", false, {
+			Confirm = "Turn this off and rejoin to restore decorations. Press again within 4 seconds to confirm.",
+			ConfirmOn = "Enable",
+			Tooltip = "Requires rejoin to restore destroyed map decorations, fences, and hive models",
+		}),
+		ab.Switch("Hide Other Players", "hide_other_players", false, {
+			Tooltip = "Destroys other players' characters; requires respawn or rejoin to restore already-hidden players",
+		}),
 	}, { Right = true, Enabled_D = true }),
 })
 end a.bC=function()local ab=a.cache.bC if not ab then ab={c=aa()}a.cache.bC=ab end return ab.c end end do local function aa()
