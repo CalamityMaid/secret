@@ -2243,7 +2243,7 @@ const m = os.clock()
 	if not g:GetFocusedTextBox() then
 		for n, o in j do
 			if g:IsKeyDown(o) then
-				k = m + 0.45
+				k = m + 0.65
 				return true
 			end
 		end
@@ -2401,6 +2401,7 @@ end
 return {
 	InAir = m,
 	HorizontalDistanceSquared = n,
+	IsManualWalking = l,
 	Stopped = o,
 	Jump = p,
 	WaitUntilLanded = q,
@@ -38802,7 +38803,7 @@ local K, L = G.Position
 local M = 0
 
 while true do
-		if d.Cancelled or d.Cancelled2 or A and B and not A[B] then
+		if m(H) or d.Cancelled2 or A and B and not A[B] then
 			return false
 		end
 
