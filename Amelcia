@@ -2091,9 +2091,9 @@ const p = string.sub(o.sha, 1, 7)
 	const q = if o.commit and type(o.commit.message) == "string"
 		then string.match(o.commit.message, "^[^\r\n]+") or ""
 		else ""
-	const r = if isfile and isfile(j) then readfile(j) else ""
+	const r = tostring((_G )._atlas_loaded_sha or "")
 
-if r == p then
+if r ~= "" and r == p then
 		k("Update Check", `Already up to date ({p})`)
 		return
 	end
@@ -2128,7 +2128,8 @@ local v= {}
 			v[w] = x
 		end
 	end
-	(_G )._atlas_hot_config = v
+	(_G )._atlas_hot_config = v;
+	(_G )._atlas_loaded_sha = p
 
 pcall(c.SaveConfig, true)
 
