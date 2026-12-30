@@ -50719,45 +50719,47 @@ const ai = ac.Honeycomb.Value
 	const b = workspace.Planters
 	const c = workspace.Sprouts
 	const d = workspace.Toys
-	const e = workspace:FindFirstChild"Decorations"
-const f = if e then e:FindFirstChild"JumpGames"else nil
-	const g = if e then e:FindFirstChild"35ZoneCave"else nil
+	const e = workspace:FindFirstChild"Flowers"
+const f = workspace:FindFirstChild"Decorations"
+const g = if f then f:FindFirstChild"JumpGames"else nil
+	const h = if f then f:FindFirstChild"35ZoneCave"else nil
 
-for h, i in workspace:GetDescendants() do
+for i, j in workspace:GetDescendants() do
 		if
-			i:IsA"BasePart"
-or i:IsA"Part"
-or i:IsA"WedgePart"
-or i:IsA"TrussPart"
-or i:IsA"UnionOperation"
-or i:IsA"SpawnLocation"
+			j:IsA"BasePart"
+or j:IsA"Part"
+or j:IsA"WedgePart"
+or j:IsA"TrussPart"
+or j:IsA"UnionOperation"
+or j:IsA"SpawnLocation"
 then
-			if i.CollisionGroup == "BoostBallBarrier" then
-				i:Destroy()
+			if j.CollisionGroup == "BoostBallBarrier" then
+				j:Destroy()
 			else
-				i.Material = Enum.Material.Plastic
-				i.Reflectance = 0
+				j.Material = Enum.Material.Plastic
+				j.Reflectance = 0
 			end
 		elseif
-			(i:IsA"Decal"or i:IsA"Texture")
-			and i.Texture ~= "rbxassetid://3581259086"
-			and not i:IsDescendantOf(d)
-			and (not ai or not i:IsDescendantOf(ai))
-			and (not aj or not i:IsDescendantOf(aj))
-			and (not f or not i:IsDescendantOf(f))
-			and (not g or not i:IsDescendantOf(g))
-			and not string.find(string.lower(i.Name), "moon", 1, true)
-			and not i:IsDescendantOf(ak)
+			(j:IsA"Decal"or j:IsA"Texture")
+			and j.Texture ~= "rbxassetid://3581259086"
+			and not j:IsDescendantOf(d)
+			and (not e or not j:IsDescendantOf(e))
+			and (not ai or not j:IsDescendantOf(ai))
+			and (not aj or not j:IsDescendantOf(aj))
+			and (not g or not j:IsDescendantOf(g))
+			and (not h or not j:IsDescendantOf(h))
+			and not string.find(string.lower(j.Name), "moon", 1, true)
+			and not j:IsDescendantOf(ak)
 		then
-			i:Destroy()
+			j:Destroy()
 		elseif
-			i.ClassName == "ParticleEmitter"
-			and i.Name ~= "PuffshroomSpores"
-			and not i:IsDescendantOf(ak)
-			and not i:IsDescendantOf(b)
-			and not i:IsDescendantOf(c)
+			j.ClassName == "ParticleEmitter"
+			and j.Name ~= "PuffshroomSpores"
+			and not j:IsDescendantOf(ak)
+			and not j:IsDescendantOf(b)
+			and not j:IsDescendantOf(c)
 		then
-			i:Destroy()
+			j:Destroy()
 		end
 	end
 end
