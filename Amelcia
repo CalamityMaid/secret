@@ -50054,36 +50054,41 @@ const ak = ai.LocalCollect
 const b = a.a()
 .ReplicatedStorage.ClickManager
 
-const function c(d)
-	ah.Cancelled = true
-
-if type(d) == "boolean" then
-		ad.Cancel("sprinklers", d, ag.Task2, "Cancelled2", true)
+const function c()
+	if ac.Get"autodig"then
+		return
 	end
 
-if d and not ac.Get"autodig"then
-		ac.Add("autodig", function()
-			while true do
-				if ag.StopDig then
-					task.wait(0.1)
-					continue
-				end
+ac.Add("autodig", function()
+		while ag.Active do
+			if ag.Paused or ag.StopDig then
+				task.wait(0.1)
+				continue
+			end
 
 aj(ak.Run, b)
-				const e = aj(ak.GetCollectorCooldown, b)
-				task.wait(e)
-			end
-		end)
-	elseif not d then
-		ac.Cancel"autodig"	end
+			const d = aj(ak.GetCollectorCooldown, b)
+			task.wait(d)
+		end
+	end)
 end
 
-ae.OnChange("autofarm", c)
-c(af.autofarm)
+const function d(e)
+	ah.Cancelled = true
+
+if type(e) == "boolean" then
+		ad.Cancel("sprinklers", e, ag.Task2, "Cancelled2", true)
+	end
+
+c()
+end
+
+c()
+ae.OnChange("autofarm", d)
+d(af.autofarm)
 
 return true
-end a.b6=function()local ab=a.cache.b6 if not ab then ab={c=aa()}a.cache.b6=ab end return ab.c end end do local function aa()
-const ab = a.E()
+end a.b6=function()local ab=a.cache.b6 if not ab then ab={c=aa()}a.cache.b6=ab end return ab.c end end do local function aa()const ab = a.E()
 const ac = a.h().GetUpdateEvent
 
 const ad = a.d()
