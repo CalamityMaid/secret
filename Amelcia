@@ -44969,6 +44969,11 @@ ab.Folder("Farm Settings", {
 			ab.Switch("Auto Gummy Star", "gummy_star", true),
 
 ab.Switch("Farm Blooms", "blooms", false, { Settings = "blooms_open" }),
+			ab.Switch("Smart Bloom Farm", "blooms_smart", true, {
+				Indent = true,
+				ShowIf = { Id = "blooms" },
+				Tooltip = "Pauses bloom radius lock when Pop Star is active, core buffs are ≤6s left, or buff/priority tokens are about to expire",
+			}),
 			ab.Switch("Farm Petals", "petals", true, { Settings = "petals_open" }),
 			ab.Switch("Farm Lobs", "lobs", true, { Settings = "lobs_open" }),
 
@@ -58146,84 +58151,141 @@ const ac = a.f()
 
 const ad = a.y()
 .State.Tasks
-const ae = a.x().Items.Bloom
-const af = a.h().Values
+const ae = a.x().Items
+const af = ae.Bloom
+const ag = ae.Field
+const ah = ae.TokensIdMap
+const ai = a.h().Values
+const aj = a.d()
 
-const ag = a.H()
-const ah = a.cT()
+const ak = a.H()
+const c = a.cT()
 
-const function ai(aj)	if not aj or #aj == 0 then
+const d = 6
+const e = 4.5
+const f = {
+	"Blue Boost",
+	"Focus",
+	"Haste",
+	"Melody",
+	"Baby Love",
+	"Bomb Combo",
+	"Balloon Aura",
+	"Precision",
+}
+
+const function g(h)	if ai.blooms_smart == false then
+		return false
+	end
+
+if ai.pop_star and aj.GetBuffInfo"Pop Star Aura"~= nil then
+		return true
+	end
+
+const i = workspace:GetServerTimeNow()
+	for j, k in f do
+		const l = aj.GetBuffTile(k)
+		if l and l.TimerDur and l.TimerStart then
+			const m = l.TimerDur - (i - l.TimerStart)
+			if m > 0 and m <= d then
+				return true
+			end
+		end
+	end
+
+const j = ag[h]
+	if j then
+		const k = os.clock()
+		for l, m in { j.PriorityToken, j.Sticker, j.TokenLink, j.BuffToken } do
+			for n in m do
+				const o = ah[n]
+				if o and (o.End - k) <= e then
+					return true
+				end
+			end
+		end
+	end
+
+return false
+end
+
+const function h(i)
+if not i or #i == 0 then
 		return 0
 	end
 
-local ak
-for c, d in aj do
-		const e = string.lower(d)
-		if not af[`blooms_{e}`] then
+local j
+for k, l in i do
+		const m = string.lower(l)
+		if not ai[`blooms_{m}`] then
 			continue
 		end
 
-const f = af[`blooms_{e}_prio`]
-		const g = if type(f) == "number" then f else 1
+const n = ai[`blooms_{m}_prio`]
+		const o = if type(n) == "number" then n else 1
 
-if not ak or g > ak then
-			ak = g
+if not j or o > j then
+			j = o
 		end
 	end
 
-return ak
+return j
 end
 
-ab.Add("blooms", function(aj)
-	if not next(ae) then
+ab.Add("blooms", function(i)
+	if not next(af) then
 		ab.EnabledTasks.blooms = nil
 		return true
 	end
 
-if not af.blooms and not ad.Blooms then
+if not ai.blooms and not ad.Blooms then
 		return true
 	end
 
-const ak = ac.FieldName
-	if not ak then return false end
+const j = ac.FieldName
+	if not j then return false end
 
-const c = ac.Root
-	const d = c.Position
-	local e, f
-	local g = -1
+if g(j) then
+		return true
+	end
 
-for h, i in ae do
-		const j = i.Position
+const k = ac.Root
+	const l = k.Position
+	local m, n
+	local o = -1
 
-if ag(j, i, ae, h) ~= ak then
+for p, q in af do
+		const r = q.Position
+
+if ak(r, q, af, p) ~= j then
 			continue
 		end
 
-const k = ai(i.Petals)
-		if not k then
+const s = h(q.Petals)
+		if not s then
 			continue
 		end
 
-const l = j.X - d.X
-		const m = j.Z - d.Z
-		const n = l * l + m * m
+const u = r.X - l.X
+		const x = r.Z - l.Z
+		const y = u * u + x * x
 
 if
-			k < g
-			or (k == g and f and n >= f)
-			or aj.Avoid and ah(aj.Avoid, d, j)
+			s < o
+			or (s == o and n and y >= n)
+			or i.Avoid and c(i.Avoid, l, r)
 		then
 			continue
 		end
 
-e = j
-		g = k
-		f = n
+m = r
+		o = s
+		n = y
 	end
 
-if e then
-		aj.Origin = e
-		aj.Range = 25
+if m then
+		i.Origin = m
+		i.Range = 25
 	end
 
 return true
