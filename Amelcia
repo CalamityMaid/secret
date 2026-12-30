@@ -3997,8 +3997,51 @@ e("scorching", function()
 
 e("xflame", p)
 
-for z, A in { "smiley", "duped_tokens", "hide_duped_tokens" } do
-		e(A, t)
+local z
+e("sprout_emergency", function(A)
+		const B = a.h()
+const C = g.Notify
+		if A then
+			if not z then
+				const D= {}
+				if type(f.convert_allowed_instants) == "table" then
+					for E, F in f.convert_allowed_instants do
+						D[E] = F
+					end
+				end
+				z = {
+					convert_honey = f.convert_honey == true,
+					convert_instant = f.convert_instant == true,
+					instants = D,
+				}
+			end
+			const D= {}
+			if type(f.convert_allowed_instants) == "table" then
+				for E, F in f.convert_allowed_instants do
+					D[E] = F
+				end
+			end
+			D["Micro Converter"] = true
+			B.Set("convert_allowed_instants", D)
+			B.Set("convert_instant", true)
+			B.Set("convert_honey", false)
+			if C then
+				C("Sprout Emergency ON", "Staying in field — Convert Honey OFF, Micro Converter ON")
+			end
+		elseif z then
+			const D = z
+			z = nil
+			B.Set("convert_allowed_instants", D.instants)
+			B.Set("convert_instant", D.convert_instant)
+			B.Set("convert_honey", D.convert_honey)
+			if C then
+				C("Sprout Emergency OFF", "Restored normal convert settings")
+			end
+		end
+	end)
+
+for A, B in { "smiley", "duped_tokens", "hide_duped_tokens" } do
+		e(B, t)
 	end
 
 e("quest_duped_tokens", function()
@@ -4006,9 +4049,9 @@ e("quest_duped_tokens", function()
 		l(f.quest_duped_tokens)
 	end)
 
-e("blooms", function(z)
+e("blooms", function(A)
 		s()
-		if not z and not f.quest_near_blooms then
+		if not A and not f.quest_near_blooms then
 			j.blooms = nil
 		end
 	end)
@@ -45079,6 +45122,9 @@ ab.Folder("Beesmas Settings", {
 ab.NavBar("Sprouts & Puffs", {
 		ab.Folder("Sprout Settings", {
 			ab.Switch("Farm Sprouts", "sprouts_enabled", false),
+			ab.Switch("Sprout Emergency", "sprout_emergency", false, {
+				Tooltip = "Stays in field for sprouts: turns Convert Honey OFF and forces Instant Convert (Micro Converter) ON. Restores previous settings when turned OFF.",
+			}),
 			ab.Dropdown(
 				"Allowed Fields",
 				"sprouts_fields_bl",
