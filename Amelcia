@@ -58205,20 +58205,16 @@ const aj = a.d()
 const ak = a.H()
 const c = a.cT()
 
-const d = 6
-const e = 4.5
-const f = {
-	"Blue Boost",
-	"Focus",
-	"Haste",
-	"Melody",
-	"Baby Love",
-	"Bomb Combo",
-	"Balloon Aura",
-	"Precision",
+const d = 4.5
+const e= {
+	["Blue Boost"] = 5,
+Focus=6,
+Haste=6,
+Melody=8,
+	["Baby Love"] = 8,
 }
 
-const function g(h)	if ai.blooms_mode ~= "Smart" then
+const function f(g)	if ai.blooms_mode ~= "Smart" then
 		return false
 	end
 
@@ -58226,24 +58222,24 @@ if ai.pop_star and aj.GetBuffInfo"Pop Star Aura"~= nil then
 		return true
 	end
 
-const i = workspace:GetServerTimeNow()
-	for j, k in f do
-		const l = aj.GetBuffTile(k)
-		if l and l.TimerDur and l.TimerStart then
-			const m = l.TimerDur - (i - l.TimerStart)
-			if m > 0 and m <= d then
+const h = workspace:GetServerTimeNow()
+	for i, j in e do
+		const k = aj.GetBuffTile(i)
+		if k and k.TimerDur and k.TimerStart then
+			const l = k.TimerDur - (h - k.TimerStart)
+			if l > 0 and l <= j then
 				return true
 			end
 		end
 	end
 
-const j = ag[h]
-	if j then
-		const k = os.clock()
-		for l, m in { j.PriorityToken, j.Sticker, j.TokenLink, j.BuffToken } do
-			for n in m do
-				const o = ah[n]
-				if o and (o.End - k) <= e then
+const i = ag[g]
+	if i then
+		const j = os.clock()
+		for k, l in { i.PriorityToken, i.Sticker, i.TokenLink, i.BuffToken } do
+			for m in l do
+				const n = ah[m]
+				if n and (n.End - j) <= d then
 					return true
 				end
 			end
@@ -58253,30 +58249,30 @@ const j = ag[h]
 return false
 end
 
-const function h(i)
-if not i or #i == 0 then
+const function g(h)
+if not h or #h == 0 then
 		return 0
 	end
 
-local j
-for k, l in i do
-		const m = string.lower(l)
-		if not ai[`blooms_{m}`] then
+local i
+for j, k in h do
+		const l = string.lower(k)
+		if not ai[`blooms_{l}`] then
 			continue
 		end
 
-const n = ai[`blooms_{m}_prio`]
-		const o = if type(n) == "number" then n else 1
+const m = ai[`blooms_{l}_prio`]
+		const n = if type(m) == "number" then m else 1
 
-if not j or o > j then
-			j = o
+if not i or n > i then
+			i = n
 		end
 	end
 
-return j
+return i
 end
 
-ab.Add("blooms", function(i)
+ab.Add("blooms", function(h)
 	if not next(af) then
 		ab.EnabledTasks.blooms = nil
 		return true
@@ -58286,50 +58282,50 @@ if not ai.blooms and not ad.Blooms then
 		return true
 	end
 
-const j = ac.FieldName
-	if not j then return false end
+const i = ac.FieldName
+	if not i then return false end
 
-if g(j) then
+if f(i) then
 		return true
 	end
 
-const k = ac.Root
-	const l = k.Position
-	local m, n
-	local o = -1
+const j = ac.Root
+	const k = j.Position
+	local l, m
+	local n = -1
 
-for p, q in af do
-		const r = q.Position
+for o, p in af do
+		const q = p.Position
 
-if ak(r, q, af, p) ~= j then
+if ak(q, p, af, o) ~= i then
 			continue
 		end
 
-const s = h(q.Petals)
-		if not s then
+const r = g(p.Petals)
+		if not r then
 			continue
 		end
 
-const u = r.X - l.X
-		const x = r.Z - l.Z
-		const y = u * u + x * x
+const s = q.X - k.X
+		const u = q.Z - k.Z
+		const x = s * s + u * u
 
 if
-			s < o
-			or (s == o and n and y >= n)
-			or i.Avoid and c(i.Avoid, l, r)
+			r < n
+			or (r == n and m and x >= m)
+			or h.Avoid and c(h.Avoid, k, q)
 		then
 			continue
 		end
 
-m = r
-		o = s
-		n = y
+l = q
+		n = r
+		m = x
 	end
 
-if m then
-		i.Origin = m
-		i.Range = 25
+if l then
+		h.Origin = l
+		h.Range = 25
 	end
 
 return true
