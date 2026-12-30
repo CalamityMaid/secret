@@ -40398,10 +40398,32 @@ local q = j.UpdateFieldBoostParticles
 	end)
 
 b("hide_balloons", function(o)
-		if o then
-			local p = workspace.Balloons:FindFirstChild"FieldBalloons"
-if p then
-				p:Destroy()
+		const p = workspace.Balloons:FindFirstChild"FieldBalloons"
+if not p then
+			return
+		end
+
+const function q(r, s)
+			if r:IsA"BasePart"then
+				r.LocalTransparencyModifier = if s then 1 else 0
+			elseif r:IsA"ParticleEmitter"or r:IsA"Beam"or r:IsA"Trail"or r:IsA"BillboardGui"then
+				r.Enabled = not s
+			elseif r:IsA"Decal"or r:IsA"Texture"then
+				r.Transparency = if s then 1 else 0
+			end
+		end
+
+if o and not c.Get"hide_balloons"then
+			for r, s in p:GetDescendants() do
+				q(s, true)
+			end
+			c.Add("hide_balloons", p.DescendantAdded:Connect(function(r)
+				q(r, true)
+			end))
+		elseif not o then
+			c.Disconnect"hide_balloons"
+for r, s in p:GetDescendants() do
+				q(s, false)
 			end
 		end
 	end)
