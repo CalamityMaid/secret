@@ -53173,7 +53173,7 @@ if q then
 
 const r= {
 		NoFarm = true,
-		LootOnly = true,
+		LootOnly = o ~= "Honey Wreath",
 		LootTreats = o ~= "Snow Machine" and o ~= "Honeystorm",
 
 SkipMask = true,
@@ -53186,7 +53186,7 @@ SkipMask = true,
 if not q then
 		r.SkipFlower = true
 		r.Origin = p
-		r.Range = if o == "Wind Shrine" then 50 elseif o == "Stockings" then 40 else 25
+		r.Range = if o == "Wind Shrine" then 50 elseif o == "Stockings" or o == "Honey Wreath" then 40 else 25
 
 r.NoField = true
 		r.IgnorePrio = true
