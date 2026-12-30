@@ -54051,8 +54051,7 @@ const af = "147gamer147"
 const ag = "atlas/_sync.json"
 const ah = 20
 const ai = 1.5
-const aj = 30
-const ak = 90
+
 const b = 5
 
 local c
@@ -54064,7 +54063,6 @@ local h = false
 local i = 0
 local j = false
 local k = 0
-local l
 
 const function m()
 return ac.Name == af
@@ -54162,29 +54160,20 @@ s=q()
 end
 
 const function s()
+return false
+end
+
+const function u()
 if m() then
 		return false
 	end
-
-const u, v, w = q()
-
-const x = u or (v >= ak and not w)
-
-if not x then
-		l = nil
+local
+v, w, x =q()
+	if not v or x then
 		return false
 	end
 
-const y = os.clock()
-	if not l then
-		l = y
-	end
-
-if (y - l) >= aj then
-		return false
-	end
-
-return true
+return n() >= 15
 end
 
 return {
@@ -54193,6 +54182,7 @@ return {
 	IsMainConverting = r,
 	ReadMainState = q,
 	ShouldAltDelayConvert = s,
+	ShouldAltConvertWithMain = u,
 }
 end a.cF=function()local ab=a.cache.cF if not ab then ab={c=aa()}a.cache.cF=ab end return ab.c end end do local function aa()a.b()
 
@@ -54456,7 +54446,9 @@ const v = r.Phase
 	const w = r.Platform.Value
 	const x = q(true, v.Value ~= "Idle")
 
-if not x and not u then
+const y = not u and c.ShouldAltConvertWithMain()
+
+if not x and not u and not y then
 		c.ReportMainConverting(false)
 		return true
 	elseif x == "restart" then
@@ -54468,16 +54460,12 @@ if not x and not u then
 		return false
 	end
 
-if not u and c.ShouldAltDelayConvert() then
-		return true
-	end
-
 c.ReportMainConverting(true)
 
-const y = d.Console
-y.Status(true, "Converting", if u then "honey for rbc" else x)
+const z = d.Console
+z.Status(true, "Converting", if u then "honey for rbc" elseif y and not x then "with main" else x)
 
-while q(nil, true) and h.Heartbeat:Wait() do
+while (q(nil, true) or c.ShouldAltConvertWithMain()) and h.Heartbeat:Wait() do
 		if not ak(i.SpawnPos.Value.Position, "Hive") then
 			return false
 		end
@@ -54487,13 +54475,13 @@ if ad.convert_balloon and ad.convert_enzymes and af().HiveBalloon then
 		end
 
 if ad.convert_cool_breeze and not ae.GetBuffInfo"Cool Breeze"then
-			const z = af()
-			const A = z.PlayerActiveTimes
-			const B = workspace:GetServerTimeNow()
+			const A = af()
+			const B = A.PlayerActiveTimes
+			const C = workspace:GetServerTimeNow()
 
-if (z.Eggs.Snowflake or 0) > 0 and (not A.Snowflake or B - A.Snowflake> 3) then
+if (A.Eggs.Snowflake or 0) > 0 and (not B.Snowflake or C - B.Snowflake> 3) then
 				ae.Event.PlayerActivesCommand{ Name = "Snowflake" }
-A.Snowflake= B
+B.Snowflake= C
 			end
 		end
 
@@ -54505,7 +54493,7 @@ g(function()
 			end, 2)
 
 if v.Value == "Idle" then
-				y.Error"Failed to press convert button"
+				z.Error"Failed to press convert button"
 end
 		end
 
