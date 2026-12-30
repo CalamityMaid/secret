@@ -3498,9 +3498,18 @@ if not e.hide_blooms then
 	end
 end
 
-const function q(...)
-if not e.hide_blooms then
-		return n(...)
+const function q(r, ...)
+if type(r) == "table" and r.ID then
+		const s = h[r.ID]
+		if s then
+			const t = r.Progress or r.Percent or r.Pct or r.Growth
+			if type(t) == "number" then
+				(s ).Progress = t
+			end
+		end
+	end
+	if not e.hide_blooms then
+		return n(r, ...)
 	end
 end
 
@@ -57761,54 +57770,89 @@ const af = a.cT()
 
 const ag = a.x().Items
 const ah = ag.Field
-const ai = ag.TokensIdMap
+const ai = ag.Bloom
+const aj = ag.TokensIdMap
+const ak = a.H()
 
-ab.Add("tokenlink", function(aj)
-	const ak = ac.FieldName
-	const b = if ak then ah[ak] else nil
-	const c = if b then b.TokenLink else nil
+const function b(c)
+local d = 0
+	for e, f in { c.Token, c.BuffToken, c.PriorityToken, c.Sticker, c.ItemToken, c.TreatToken } do
+		if f then
+			for g in f do
+				d += 1
+				if d > 5 then
+					return d
+				end
+			end
+		end
+	end
+	return d
+end
 
-if not c then
-		return false
+const function c(d)
+local e = false
+	for f, g in ai do
+		if ak(g.Position, g, ai, f) == d then
+			e = true
+			const h = (g ).Progress
+			if type(h) == "number" and (h >= 100 or (h >= 1 and h <= 1.01)) then
+				return false
+			end
+		end
+	end
+	return e
+end
+
+ab.Add("tokenlink", function(d)
+	const e = ac.FieldName
+	const f = if e then ah[e] else nil
+	const g = if f then f.TokenLink else nil
+
+if not g or not next(g) then
+		return true
 	end
 
-const d = ac.Root
-	const e = d.Position
+if e and b(f) <= 5 and c(e) then
+		return true
+	end
 
-const f = ac.Humanoid.WalkSpeed
-	const g = os.clock()
+const h = ac.Root
+	const i = h.Position
 
-local h, i
-	local j
+const j = ac.Humanoid.WalkSpeed
+	const k = os.clock()
 
-for k, l in c do
-		if not aj.IgnoreHeight and math.abs(l.Y - e.Y) > 6 then
+local l, m
+	local n
+
+for o, p in g do
+		if not d.IgnoreHeight and math.abs(p.Y - i.Y) > 6 then
 			continue
 		end
 
-const m = l.X - e.X
-		const n = l.Z - e.Z
-		const o = m * m + n * n
+const q = p.X - i.X
+		const r = p.Z - i.Z
+		const s = q * q + r * r
 
 if
-			j and o >= j
-			or aj.XFlame and not ae(l, aj.Origin, aj.Range)
-			or aj.Avoid and af(aj.Avoid, e, l)
+			n and s >= n
+			or d.XFlame and not ae(p, d.Origin, d.Range)
+			or d.Avoid and af(d.Avoid, i, p)
 		then
 			continue
 		end
 
-const p = ai[k]
-		if p and p.End - g - 0.5 < math.sqrt(o) / f then
+const u = aj[o]
+		if u and u.End - k - 0.5 < math.sqrt(s) / j then
 			continue
 		end
 
-h = k
-		i = l
-		j = o
+l = o
+		m = p
+		n = s
 	end
 
-return if i and h then ad(i, 4, c, h, true) else true
+return if m and l then ad(m, 4, g, l, true) else true
 end, true, { "IgnoreTokenLink" })
 
 ab.EnabledTasks.tokenlink = true
