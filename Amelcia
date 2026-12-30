@@ -2133,6 +2133,17 @@ local v= {}
 
 pcall(c.SaveConfig, true)
 
+if e.Humanoid then
+		e.Humanoid.AutoRotate = true
+	end
+	if e.Root then
+		for w, x in e.Root:GetChildren() do
+			if x:IsA"BodyGyro"then
+				x:Destroy()
+			end
+		end
+	end
+
 if _G.atlas then
 		pcall(function()
 			_G.atlas:Destroy()
@@ -2529,7 +2540,7 @@ const function t()
 	local v = 0
 
 while true do
-		if d.Status == "farm" then
+		if d.Status == "farm" and not d.Paused then
 			const w = math.clamp(e.face_fps or 25, 5, 60)
 			task.wait(1 / w)
 			d.StopDig = nil
