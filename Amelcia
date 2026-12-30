@@ -51246,17 +51246,23 @@ local b = 0
 		const e = d:FindFirstChildOfClass"ClickDetector"
 if e and d:IsA"BasePart"then
 
-const f = ae.Root
-			if f and (f.Position - d.Position).Magnitude > ah then
-				const g = af.Move(d.Position, "HiddenSticker", nil, true)
-				if not g then
+const f = d:FindFirstChildOfClass"Decal"or d:FindFirstChildOfClass"Texture"
+const g = d.Transparency < 1 or (f ~= nil and f.Transparency < 1)
+			if e.MaxActivationDistance <= 0 or not g then
+				continue
+			end
+
+const h = ae.Root
+			if h and (h.Position - d.Position).Magnitude > ah then
+				const i = af.Move(d.Position, "HiddenSticker", nil, true)
+				if not i then
 					continue
 				end
 			end
 
 if (ae.Root.Position - d.Position).Magnitude <= ah + 8 then
-				const g = pcall(fireclickdetector, e)
-				if g then
+				const i = pcall(fireclickdetector, e)
+				if i then
 					b += 1
 					task.wait(0.8 + math.random() * 0.5)
 				end
