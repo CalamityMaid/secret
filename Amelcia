@@ -46071,35 +46071,62 @@ end a.bB=function()local ab=a.cache.bB if not ab then ab={c=aa()}a.cache.bB=ab e
 const ab = a.a4()
 const ac = a.aI()
 const ad = a.a1()
+const ae = a.S()
 
-const ae= {
+const af= {
 	"Sticker",
+	"Honey",
+	"Token Link",
 	"Treat",
-	"Royal Jelly",
-	"Gumdrops",
-	"Soft Wax",
-	"Field Dice",
-	"Loaded Dice",
-	"Tropical Drink",
-	"Micro-Converter",
-	"Stinger",
-	"Night Bell",
-	"Whirligig",
-	"Honeysuckle",
+	"Focus",
+	"Baby Love",
+	"Melody",
+	"Precision",
+	"Red Boost",
+	"Blue Boost",
+	"Flame Fuel",
+	"Dark Heat",
 }
-const af= {}
-for ag, ah in ae do
-	af[ah] = true
+const ag= {}
+for ah, ai in af do
+	ag[ai] = true
 end
-for ag, ah in { ad.Loot, ad.Treats } do
-	for ai, aj in ah do
-		if not af[aj.Name] then
-			af[aj.Name] = true
-			table.insert(ae, aj.Name)
-		end
+const function ah(ai)
+	if ai and ai ~= "" and not ag[ai] then
+		ag[ai] = true
+		table.insert(af, ai)
 	end
 end
-table.sort(ae)
+for ai, aj in { ad.Loot, ad.Treats, ad.Ability, ae } do
+	for ak, b in aj do
+		ah(b.Name)
+	end
+end
+
+pcall(function()
+	const ai = a.d()
+	const aj = ai.EggTypes
+	if type(aj) == "table" then
+		for ak, b in aj do
+			if type(b) == "table" and type(b.DisplayName) == "string" then
+				ah(b.DisplayName)
+			else
+				ah(ak)
+			end
+		end
+	end
+end)
+pcall(function()
+	const ai = a.a()
+.ReplicatedStorage:FindFirstChild"EggTypes"	if ai then
+		for aj, ak in ai:GetChildren() do
+			if ak:IsA"Decal"then
+				ah((string.gsub(ak.Name, "Icon$", "")))
+			end
+		end
+	end
+end)
+table.sort(af)
 
 return ab.Tab("Settings", ac.SettingsIcon, {
 	ab.Folder("Movement", {
@@ -46190,7 +46217,12 @@ ab.Folder("Token ESP", {
 			ShowIf = { Id = "token_esp" },
 			Tooltip = "Automatically highlights all rare/sprout loot & sticker tokens",
 		}),
-		ab.Dropdown("ESP Tokens", "token_esp_list", ae, {
+		ab.Switch("Prioritize ESP Tokens", "token_esp_prioritize", false, {
+			Indent = true,
+			ShowIf = { Id = "token_esp" },
+			Tooltip = "Adds selected ESP tokens to Atlas's priority collection queue so they are grabbed first",
+		}),
+		ab.Dropdown("ESP Tokens", "token_esp_list", af, {
 			["Diamond Egg"] = true,
 			["Mythic Egg"] = true,
 			["Gifted Diamond Egg"] = true,
@@ -49742,15 +49774,22 @@ for e, f in ae do
 	d[f] = true
 end
 
-const e= {}
-for f, g in a.a()
+const e = a.d()
+const f= {}
+const g = e.EggTypes
+for h, i in a.a()
 .ReplicatedStorage.EggTypes:GetChildren() do
-	if g:IsA"Decal"then
-		e[g.Texture] = true
+	if i:IsA"Decal"then
+		f[i.Texture] = true
+		if not c[i.Texture] then
+			const j = string.gsub(i.Name, "Icon$", "")
+			const k = if type(g) == "table" then g[j] else nil
+			c[i.Texture] = if k and type(k.DisplayName) == "string" then k.DisplayName else j
+		end
 	end
 end
 
-const f= {
+const h= {
 	["rbxassetid://1629649299"] = "Focus",
 	["rbxassetid://1472256444"] = "Baby Love",
 	["rbxassetid://4097473201"] = "Dark Heat",
@@ -49761,104 +49800,117 @@ const f= {
 	["rbxassetid://1442863423"] = "Blue Boost",
 }
 
-const g = "rbxassetid://1472135114"
-const h = "rbxassetid://2028574353"
-const i = "rbxassetid://1629547638"
+const i = "rbxassetid://1472135114"
+const j = "rbxassetid://2028574353"
+const k = "rbxassetid://1629547638"
 
-const j = a.d()
-.Events
-const k = getconnections(j.CollectibleEvent.OnClientEvent)[1].Function
-local l
-const function m(n, o)	if n == "Spawn" then
-		const p = o
-const q, r, s, t = p.Dur, p.Pos, p.ID, p.Icon
-		const u = p.Rainbow
+const l = e.Events
+const m = getconnections(l.CollectibleEvent.OnClientEvent)[1].Function
+local n
+const function o(p, q)
+if p == "Spawn" then
+		const r = q
+const s, t, u, v = r.Dur, r.Pos, r.ID, r.Icon
+		const w = r.Rainbow
 
-if not q or not r or not s or not t then
-			return l(n, p)
+if not s or not t or not u or not v then
+			return n(p, r)
 		end
 
-const v = ad(r) or "None"
-		const w = ak[v]
+const x = ad(t) or "None"
+		const y = ak[x]
 
-if w then
-			local x= w.Token
-			local y
-local z= r
+if y then
+			local z= y.Token
+			local A
+local B= t
 
-if t == g or t == h then
-				x = w.TreatToken
-			elseif t == i then
-				x = w.TokenLink
-			elseif u then
-				x = w.PriorityToken
-				y = w.Sticker
-			elseif d[t] then
-				x = w.PriorityToken
+if v == i or v == j then
+				const C = if v == i then "Honey" else "Treat"
+				const D = ac.token_esp_list
+				if ac.token_esp_prioritize and type(D) == "table" and D[C] == true then
+					z = y.PriorityToken
+				else
+					z = y.TreatToken
+				end
+			elseif v == k then
+				z = y.TokenLink
+			elseif w then
+				z = y.PriorityToken
+				A = y.Sticker
+			elseif d[v] then
+				z = y.PriorityToken
 			else
-				const A = f[t]
-				local B = c[t]
+				const C = h[v]
+				local D = c[v]
+				const E = ac.token_esp_list
+				const F = ac.token_esp_prioritize
+					and type(E) == "table"
+					and (
+						(D and E[D] == true)
+						or (C and E[C] == true)
+					)
 
-if B and ac.priority_tokens[B] then
-					x = w.PriorityToken
-				elseif A then
-					x = w.BuffToken
-					z = { Pos = r, Name = A }
+if (D and ac.priority_tokens[D]) or F then
+					z = y.PriorityToken
+				elseif C then
+					z = y.BuffToken
+					B = { Pos = t, Name = C }
 				end
 
-if e[t] then
-					y = w.ItemToken
+if f[v] then
+					A = y.ItemToken
 				end
 			end
 
-x[s] = z
-			if y then
-				y[s] = r
+z[u] = B
+			if A then
+				A[u] = t
 			end
 
-b[s] = {
-				End = os.clock() + q,
-				Bucket1 = x,
-				Bucket2 = y,
+b[u] = {
+				End = os.clock() + s,
+				Bucket1 = z,
+				Bucket2 = A,
 			}
 		end
 
-const x = (aj ).OnTokenSpawn
-		if x then
-			pcall(x, s, r, q, t, u)
+const z = (aj ).OnTokenSpawn
+		if z then
+			pcall(z, u, t, s, v, w)
 		end
 
-if not ac.hide_tokens or ac.hide_honey_tokens and t ~= g then
-			return l(n, p)
+if not ac.hide_tokens or ac.hide_honey_tokens and v ~= i then
+			return n(p, r)
 		end
-	elseif n == "Collect" then
-		const p = o
-const q = p.ID
-		const r = (aj ).OnTokenCollect
-		if r then
-			pcall(r, q)
+	elseif p == "Collect" then
+		const r = q
+const s = r.ID
+		const t = (aj ).OnTokenCollect
+		if t then
+			pcall(t, s)
 		end
-		const s = b[q]
+		const u = b[s]
 
-if s then
-			b[q] = nil
-			s.Bucket1[q] = nil
+if u then
+			b[s] = nil
+			u.Bucket1[s] = nil
 
-const t = s.Bucket2
-			if t then
-				t[q] = nil
+const v = u.Bucket2
+			if v then
+				v[s] = nil
 			end
 		end
 	end
 
-if n ~= "Spawn" then
-		return l(n, o)
+if p ~= "Spawn" then
+		return n(p, q)
 	end
 end
 
-if k then
-	l = hookfunction(k, newcclosure(m))
-	ai[k] = true
+if m then
+	n = hookfunction(m, newcclosure(o))
+	ai[m] = true
 end
 return true
 end a.b3=function()local ab=a.cache.b3 if not ab then ab={c=aa()}a.cache.b3=ab end return ab.c end end do local function aa()
@@ -51526,200 +51578,217 @@ const ag = a.x().Items
 const ah = a.a1()
 const ai = a.S()
 
-const aj = "rbxassetid://2028574353"
+const aj = a.d()
 
-const ak= {
-	[aj] = "Treat",
+const ak = "rbxassetid://2028574353"
+const b = "rbxassetid://1472135114"
+const c = "rbxassetid://1629547638"
+
+const d= {
+	[ak] = "Treat",
 	["http://www.roblox.com/asset/?id=2028574353"] = "Treat",
+	[b] = "Honey",
+	[c] = "Token Link",
+	["rbxassetid://1629649299"] = "Focus",
+	["rbxassetid://1472256444"] = "Baby Love",
+	["rbxassetid://4097473201"] = "Dark Heat",
+	["http://www.roblox.com/asset/?id=253828517"] = "Melody",
+	["http://www.roblox.com/asset/?id=4528208186"] = "Flame Fuel",
+	["rbxassetid://8173559749"] = "Precision",
+	["rbxassetid://1442859163"] = "Red Boost",
+	["rbxassetid://1442863423"] = "Blue Boost",
 }
 
-for b, c in { ah.Loot, ah.Treats, ah.Ability, ai } do
-	for d, e in c do
-		ak[`rbxassetid://{e.Icon}`] = e.Name
-		ak[`http://www.roblox.com/asset/?id={e.Icon}`] = e.Name
+for e, f in { ah.Loot, ah.Treats, ah.Ability, ai } do
+	for g, h in f do
+		d[`rbxassetid://{h.Icon}`] = h.Name
+		d[`http://www.roblox.com/asset/?id={h.Icon}`] = h.Name
 	end
 end
 
-const b= {}
-for c, d in { ah.Loot } do
-	for e, f in d do
-		b[`rbxassetid://{f.Icon}`] = true
-		b[`http://www.roblox.com/asset/?id={f.Icon}`] = true
+const e= {}
+for f, g in { ah.Loot } do
+	for h, i in g do
+		e[`rbxassetid://{i.Icon}`] = true
+		e[`http://www.roblox.com/asset/?id={i.Icon}`] = true
 	end
 end
 
-const c = af.ReplicatedStorage:FindFirstChild"EggTypes"
-if c then
-	for d, e in c:GetChildren() do
-		if e:IsA"Decal"and e.Texture ~= "" then
-			const f = string.gsub(e.Name, "Icon$", "")
-			if not ak[e.Texture] then
-				ak[e.Texture] = f
+const f = af.ReplicatedStorage:FindFirstChild"EggTypes"
+const g = aj.EggTypes
+if f then
+	for h, i in f:GetChildren() do
+		if i:IsA"Decal"and i.Texture ~= "" then
+			const j = string.gsub(i.Name, "Icon$", "")
+			const k = if type(g) == "table" then g[j] else nil
+			const l = if k and type(k.DisplayName) == "string" then k.DisplayName else j
+			if not d[i.Texture] then
+				d[i.Texture] = l
 			end
-			b[e.Texture] = true
+			e[i.Texture] = true
 		end
 	end
 end
 
-const d= {}
-local e
+const h= {}
+local i
 
-const function f()
+const function j()
 if not ae.Active then
 		return nil
 	end
-	if e and e.Parent then
-		return e
+	if i and i.Parent then
+		return i
 	end
-	const g = workspace:FindFirstChild"AtlasTokenESP"
-if g and g:IsA"Folder"then
-		e = g
-		return g
+	const k = workspace:FindFirstChild"AtlasTokenESP"
+if k and k:IsA"Folder"then
+		i = k
+		return k
 	end
-	const h = Instance.new"Folder"
-h.Name = "AtlasTokenESP"
-	h.Parent = workspace
-	e = h
-	return h
+	const l = Instance.new"Folder"
+l.Name = "AtlasTokenESP"
+	l.Parent = workspace
+	i = l
+	return l
 end
 
-const function g(h)
-	const i = d[h]
-	if i then
-		d[h] = nil
-		if i.Part and i.Part.Parent then
-			i.Part:Destroy()
+const function k(l)
+	const m = h[l]
+	if m then
+		h[l] = nil
+		if m.Part and m.Part.Parent then
+			m.Part:Destroy()
 		end
 	end
 end
 
-const function h()
-	for i, j in d do
-		d[i] = nil
-		if j.Part and j.Part.Parent then
-			j.Part:Destroy()
+const function l()
+	for m, n in h do
+		h[m] = nil
+		if n.Part and n.Part.Parent then
+			n.Part:Destroy()
 		end
 	end
-	if e and e.Parent then
-		e:Destroy()
-		e = nil
+	if i and i.Parent then
+		i:Destroy()
+		i = nil
 	end
 end
 
-const function i(j, k)
+const function m(n, o)
 if not ad.token_esp then
 		return false, "", false
 	end
 
-const l = ad.token_esp_list
-	const m = function(m)
-return type(l) == "table" and l[m] == true
+const p = ad.token_esp_list
+	const q = function(q)
+return type(p) == "table" and p[q] == true
 	end
 
-if k then
-		if ad.token_esp_all_loot or m"Sticker"then
+if o then
+		if ad.token_esp_all_loot or q"Sticker"then
 			return true, "Sticker", true
 		end
 		return false, "", false
 	end
 
-const n = ak[j]
-	if n and m(n) then
-		return true, n, b[j] == true
+const r = d[n]
+	if r and q(r) then
+		return true, r, e[n] == true
 	end
 
-if ad.token_esp_all_loot and b[j] then
-		return true, n or "Loot", true
+if ad.token_esp_all_loot and e[n] then
+		return true, r or "Loot", true
 	end
 
 return false, "", false
 end
 
-const function j(k, l, m, n, o)
+const function n(o, p, q, r, s)
 	if not ae.Active or not ad.token_esp then
 		return
 	end
 
-const p, q, r = i(n, o)
-	if not p then
+const t, u, v = m(r, s)
+	if not t then
 		return
 	end
 
-const s = f()
-	if not s then
+const w = j()
+	if not w then
 		return
 	end
 
-g(k)
+k(o)
 
-const t = Instance.new"Part"
-t.Name = `TokenESP_{k}`
-	t.Anchored = true
-	t.CanCollide = false
-	t.CanQuery = false
-	t.CanTouch = false
-	t.Transparency = 1
-	t.Size = Vector3.new(0.2, 0.2, 0.2)
-	t.Position = l + Vector3.new(0, 1.5, 0)
-	t.Parent = s
+const x = Instance.new"Part"
+x.Name = `TokenESP_{o}`
+	x.Anchored = true
+	x.CanCollide = false
+	x.CanQuery = false
+	x.CanTouch = false
+	x.Transparency = 1
+	x.Size = Vector3.new(0.2, 0.2, 0.2)
+	x.Position = p + Vector3.new(0, 1.5, 0)
+	x.Parent = w
 
-const u = Instance.new"BillboardGui"
-u.Name = "ESP"
-	u.Adornee = t
-	u.Size = UDim2.fromOffset(72, 46)
-	u.StudsOffset = Vector3.new(0, 1.2, 0)
-	u.AlwaysOnTop = true
-	u.LightInfluence = 0
-	u.Parent = t
+const y = Instance.new"BillboardGui"
+y.Name = "ESP"
+	y.Adornee = x
+	y.Size = UDim2.fromOffset(72, 46)
+	y.StudsOffset = Vector3.new(0, 1.2, 0)
+	y.AlwaysOnTop = true
+	y.LightInfluence = 0
+	y.Parent = x
 
-const v = Instance.new"ImageLabel"
-v.BackgroundColor3 = Color3.fromRGB(16, 20, 28)
-	v.BackgroundTransparency = 0.25
-	v.Size = UDim2.fromOffset(26, 26)
-	v.AnchorPoint = Vector2.new(0.5, 0)
-	v.Position = UDim2.new(0.5, 0, 0, 0)
-	v.Image = n
-	v.Parent = u
+const z = Instance.new"ImageLabel"
+z.BackgroundColor3 = Color3.fromRGB(16, 20, 28)
+	z.BackgroundTransparency = 0.25
+	z.Size = UDim2.fromOffset(26, 26)
+	z.AnchorPoint = Vector2.new(0.5, 0)
+	z.Position = UDim2.new(0.5, 0, 0, 0)
+	z.Image = r
+	z.Parent = y
 
-const w = Instance.new"UICorner"
-w.CornerRadius = UDim.new(1, 0)
-	w.Parent = v
+const A = Instance.new"UICorner"
+A.CornerRadius = UDim.new(1, 0)
+	A.Parent = z
 
-const x = Instance.new"UIStroke"
-x.Thickness = 1.5
-	x.Color = if o
+const B = Instance.new"UIStroke"
+B.Thickness = 1.5
+	B.Color = if s
 		then Color3.fromRGB(255, 110, 255)
-		elseif r then Color3.fromRGB(255, 215, 75)
+		elseif v then Color3.fromRGB(255, 215, 75)
 		else Color3.fromRGB(95, 215, 255)
-	x.Parent = v
+	B.Parent = z
 
-const y = Instance.new"TextLabel"
-y.BackgroundTransparency = 1
-	y.Size = UDim2.new(1, 20, 0, 14)
-	y.AnchorPoint = Vector2.new(0.5, 0)
-	y.Position = UDim2.new(0.5, 0, 0, 27)
-	y.Font = Enum.Font.GothamBold
-	y.TextSize = 10
-	y.TextColor3 = if o
+const C = Instance.new"TextLabel"
+C.BackgroundTransparency = 1
+	C.Size = UDim2.new(1, 20, 0, 14)
+	C.AnchorPoint = Vector2.new(0.5, 0)
+	C.Position = UDim2.new(0.5, 0, 0, 27)
+	C.Font = Enum.Font.GothamBold
+	C.TextSize = 10
+	C.TextColor3 = if s
 		then Color3.fromRGB(255, 160, 255)
-		elseif r then Color3.fromRGB(255, 230, 120)
+		elseif v then Color3.fromRGB(255, 230, 120)
 		else Color3.fromRGB(220, 240, 255)
-	y.TextStrokeTransparency = 0.35
-	y.Text = q
-	y.Parent = u
+	C.TextStrokeTransparency = 0.35
+	C.Text = u
+	C.Parent = y
 
-d[k] = {
-		Part = t,
-		End = os.clock() + m,
+h[o] = {
+		Part = x,
+		End = os.clock() + q,
 	}
 end
 
-(ag ).OnTokenSpawn = j;
-(ag ).OnTokenCollect = g
+(ag ).OnTokenSpawn = n;
+(ag ).OnTokenCollect = k
 
-ac.OnChange("token_esp", function(k)
-	if not k then
-		h()
+ac.OnChange("token_esp", function(o)
+	if not o then
+		l()
 	end
 end)
 
@@ -51727,19 +51796,19 @@ ab.Add("token_esp_cleanup", function()
 	while ae.Active do
 		task.wait(2)
 		if not ad.token_esp then
-			if next(d) ~= nil or e ~= nil then
-				h()
+			if next(h) ~= nil or i ~= nil then
+				l()
 			end
 			continue
 		end
-		const k = os.clock()
-		for l, m in d do
-			if k >= m.End then
-				g(l)
+		const o = os.clock()
+		for p, q in h do
+			if o >= q.End then
+				k(p)
 			end
 		end
 	end
-	h()
+	l()
 end)
 
 return true
