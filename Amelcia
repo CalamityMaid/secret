@@ -54621,11 +54621,11 @@ if
 		and ad.convert_allowed_instants["Micro Converter"]
 		and not ae.GetBuffInfo"Festive Blessing"
 and u >= (if ad.sprout_emergency then 95 else ad.convert_honey_at)
-		and (A.Eggs.MicroConverter or 0) > 0
-		and (not B["Micro Converter"] or x - B["Micro Converter"] > 5)
+		and ((A.Eggs["Micro-Converter"] or A.Eggs.MicroConverter or 0) > 0)
+		and (not B["Micro-Converter"] or x - B["Micro-Converter"] > 5)
 	then
-		ae.Event.PlayerActivesCommand{ Name = "Micro Converter" }
-B["Micro Converter"] = x
+		ae.Event.PlayerActivesCommand{ Name = "Micro-Converter" }
+B["Micro-Converter"] = x
 		return nil
 	end
 
