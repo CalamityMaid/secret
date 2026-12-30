@@ -44969,10 +44969,10 @@ ab.Folder("Farm Settings", {
 			ab.Switch("Auto Gummy Star", "gummy_star", true),
 
 ab.Switch("Farm Blooms", "blooms", false, { Settings = "blooms_open" }),
-			ab.Switch("Smart Bloom Farm", "blooms_smart", true, {
+			ab.Dropdown("Bloom Mode", "blooms_mode", { "Normal", "Smart" }, "Smart", {
 				Indent = true,
 				ShowIf = { Id = "blooms" },
-				Tooltip = "Pauses bloom radius lock when Pop Star is active, core buffs are ≤6s left, or buff/priority tokens are about to expire",
+				Tooltip = "Normal: always farms blooms. Smart: yields bloom lock when Pop Star is active, core buffs are ≤6s left, or important tokens are about to expire",
 			}),
 			ab.Switch("Farm Petals", "petals", true, { Settings = "petals_open" }),
 			ab.Switch("Farm Lobs", "lobs", true, { Settings = "lobs_open" }),
@@ -58174,7 +58174,7 @@ const f = {
 	"Precision",
 }
 
-const function g(h)	if ai.blooms_smart == false then
+const function g(h)	if ai.blooms_mode ~= "Smart" then
 		return false
 	end
 
