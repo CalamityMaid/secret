@@ -39980,17 +39980,28 @@ c("webhook_test", function()
 end)
 
 c("webhook_graph_test", function()
-	const n = if type(b.webhook_graph_url) == "string" and b.webhook_graph_url ~= ""
+	const n = (_G )._atlas_send_graph
+	if type(n) == "function" then
+		const o = n(true)
+		if o then
+			l("Graph Test", "Graph sent to Discord!")
+		else
+			l("Graph Test", "Failed — check your Graph Webhook URL")
+		end
+		return
+	end
+
+const o = if type(b.webhook_graph_url) == "string" and b.webhook_graph_url ~= ""
 		then b.webhook_graph_url
 		else b.webhook_url
 
-const o = m(
-		n,
+const p = m(
+		o,
 		"Atlas BSS — Graph Webhook Test",
-		"Graph webhook URL is reachable. Next Gumtune graph frame will post here.",
+		"Graph webhook URL is reachable.",
 		"Graph Test"
 	)
-	if o then
+	if p then
 		l("Graph Test", "Sent successfully!")
 	end
 end)
@@ -50365,37 +50376,158 @@ const ai = ah.Req
 const aj = ah.GetUrl
 const ak = a.d()
 
-const function b(c)
-if c >= 1e12 then
-		return string.format("%.2fT", c / 1e12)
-	elseif c >= 1e9 then
-		return string.format("%.2fB", c / 1e9)
-	elseif c >= 1e6 then
-		return string.format("%.2fM", c / 1e6)
-	elseif c >= 1e3 then
-		return string.format("%.1fK", c / 1e3)
+const b = 60
+const c = 30
+
+const d= {}
+local e
+local f
+local g = 0
+
+const function h(i)
+if i >= 1e12 then
+		return string.format("%.2fT", i / 1e12)
+	elseif i >= 1e9 then
+		return string.format("%.2fB", i / 1e9)
+	elseif i >= 1e6 then
+		return string.format("%.2fM", i / 1e6)
+	elseif i >= 1e3 then
+		return string.format("%.1fK", i / 1e3)
 	end
-	return tostring(math.floor(c))
+	return tostring(math.floor(i))
 end
 
-const function c()
-	const d = ad.webhook_url
-	if type(d) ~= "string" or d == "" then
+const function i()
+local j = 0
+	pcall(function()
+		j = ak.Cache().Honey or 0
+	end)
+	return j
+end
+
+const function j()
+	const k = os.clock()
+	const l = i()
+
+if e and f and k > f then
+		const m = k - f
+		const n = math.max(0, l - e)
+		const o = n / (m / 3600)
+		const p = os.date"*t"
+const q = if p then string.format("%02d:%02d", p.hour, p.min) else ""
+
+table.insert(d, { label = q, rate = math.floor(o) })
+		if #d > c then
+			table.remove(d, 1)
+		end
+	end
+
+e = l
+	f = k
+end
+
+const function k()
+const l= {}
+	const m= {}
+
+if #d == 0 then
+		const n = os.date"*t"
+table.insert(l, if n then string.format("%02d:%02d", n.hour, n.min) else "Now")
+		table.insert(m, 0)
+	else
+		for n, o in d do
+			table.insert(l, o.label)
+			table.insert(m, o.rate)
+		end
+	end
+
+const n = ag:JSONEncode{
+		type = "line",
+		data = {
+			labels = l,
+			datasets = {
+				{
+					label = "Honey / Hour",
+					data = m,
+					borderColor = "#38bdf8",
+					backgroundColor = "rgba(56,189,248,0.18)",
+					fill = true,
+					tension = 0.25,
+					pointRadius = 2,
+				},
+			},
+		},
+		options = {
+			legend = { labels = { fontColor = "#e6edf7" } },
+			scales = {
+				xAxes = { { ticks = { fontColor = "#8ea0ba" }, gridLines = { color = "rgba(255,255,255,0.06)" } } },
+				yAxes = { { ticks = { fontColor = "#8ea0ba" }, gridLines = { color = "rgba(255,255,255,0.08)" } } },
+			},
+		},
+	}
+
+return `https://quickchart.io/chart?w=720&h=340&bkg=%230b0f17&c={ag:UrlEncode(n)}`
+end
+
+const function l(m)
+const n = if type(ad.webhook_graph_url) == "string" and ad.webhook_graph_url ~= ""
+		then ad.webhook_graph_url
+		else ad.webhook_url
+
+if type(n) ~= "string" or n == "" then
+		return false
+	end
+
+const o = i()
+	const p = if #d > 0 then d[#d].rate else 0
+	const q = k()
+
+const r = ag:JSONEncode{
+		username = "Atlas BSS",
+		avatar_url = aj"icon.png",
+		embeds = {
+			{
+				title = `{af.Name} — {if m then "Test Graph" else "Honey / Hour Graph"}`,
+				color = 0x38BDF8,
+				fields = {
+					{ name = "Current Honey", value = h(o), inline = true },
+					{ name = "Latest Rate", value = `{h(p)}/h`, inline = true },
+					{ name = "Field", value = ac.FieldName or "None", inline = true },
+				},
+				image = {
+					url = q,
+				},
+				footer = {
+					text = `Atlas v1.3.1 (Custom) • {#d} samples • {identifyexecutor()}`,
+				},
+			},
+		},
+	}local
+
+s, t =ai({
+		Method = "POST",
+		Url = n,
+		Headers = { ["Content-Type"] = "application/json" },
+		Body = r,
+	}, "Failed to send graph webhook:")
+
+return t == 200 or t == 204
+end
+
+const function m()
+	const n = ad.webhook_url
+	if type(n) ~= "string" or n == "" then
 		return
 	end
 
-local e = 0
-	pcall(function()
-		e = ak.Cache().Honey or 0
-	end)
-
-const f = ac.FieldName or "None"
-	const g = if ac.Paused
+const o = i()
+	const p = ac.FieldName or "None"
+	const q = if ac.Paused
 		then "PAUSED"
 		elseif ac.Task1 then ac.Task1.Name
 		else "Idle"
 
-const h = ag:JSONEncode{
+const r = ag:JSONEncode{
 		username = "Atlas BSS",
 		avatar_url = aj"icon.png",
 		embeds = {
@@ -50403,9 +50535,9 @@ const h = ag:JSONEncode{
 				title = `{af.Name} — Status Report`,
 				color = 0x294A7A,
 				fields = {
-					{ name = "Honey", value = b(e), inline = true },
-					{ name = "Field", value = f, inline = true },
-					{ name = "Task", value = g, inline = true },
+					{ name = "Honey", value = h(o), inline = true },
+					{ name = "Field", value = p, inline = true },
+					{ name = "Task", value = q, inline = true },
 				},
 				footer = {
 					text = `Atlas v1.3.1 (Custom) • {identifyexecutor()}`,
@@ -50416,18 +50548,34 @@ const h = ag:JSONEncode{
 
 ai({
 		Method = "POST",
-		Url = d,
+		Url = n,
 		Headers = { ["Content-Type"] = "application/json" },
-		Body = h,
+		Body = r,
 	}, "Failed to send status webhook:")
 end
 
+(_G )._atlas_send_graph = l
+
 ab.Add("webhook_loop", function()
-	while ac.Active do
-		const d = math.max(1, ad.webhook_interval or 5) * 60
-		task.wait(d)
-		if ac.Active and ad.webhook then
-			c()
+	j()
+	g = os.clock() + math.max(1, ad.webhook_interval or 5) * 60
+
+while ac.Active do
+		task.wait(b)
+		if not ac.Active then
+			break
+		end
+
+j()
+
+if os.clock() >= g then
+			g = os.clock() + math.max(1, ad.webhook_interval or 5) * 60
+			if ad.webhook then
+				m()
+			end
+			if ad.webhook_graph then
+				l(false)
+			end
 		end
 	end
 end)
