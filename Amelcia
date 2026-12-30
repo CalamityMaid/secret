@@ -50037,30 +50037,30 @@ Pollen=3.5,
 }
 
 const function h(i, j)
-local k= {}
-	const l = i.AbsolutePosition.X + i.AbsoluteSize.X * 0.45
 
-for m, n in i:GetDescendants() do
-		if n:IsA"TextLabel"and n.Visible and n.Text ~= "" then
-			const o = n.Text
-			const p = n.AbsolutePosition.X >= l - 20
-			const q = if j == "right" then p else not p
-			const r = o == "New:" or o == "Old:" or o == "Keep Old" or o == "Replace"
-			if q and not r and string.find(o, "Star Amulet", 1, true) == nil then
-				table.insert(k, o)
+const k = if j == "right" then "InfoNew" else "InfoOld"
+	const l = i:FindFirstChild(k)
+	if l and l:IsA"TextLabel"and l.Text ~= "" then
+		return l.Text
+	end
+
+local m= {}
+	const n = i.AbsolutePosition.X + i.AbsoluteSize.X * 0.5
+
+for o, p in i:GetDescendants() do
+		if p:IsA"TextLabel"and p.Visible and p.Text ~= "" then
+			const q = p.Text
+			const r = p.AbsolutePosition.X + p.AbsoluteSize.X * 0.5
+			const s = r >= n
+			const t = if j == "right" then s else not s
+			const u = q == "New:" or q == "Old:" or q == "Keep Old" or q == "Replace"
+			if t and not u and string.find(q, "Star Amulet", 1, true) == nil then
+				table.insert(m, q)
 			end
 		end
 	end
 
-if #k == 0 and j == "right" then
-		for m, n in i:GetDescendants() do
-			if n:IsA"TextLabel"and n.Visible and n.Text ~= "" then
-				table.insert(k, n.Text)
-			end
-		end
-	end
-
-return table.concat(k, "\n")
+return table.concat(m, "\n")
 end
 
 const function i(j)
