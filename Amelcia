@@ -50393,7 +50393,7 @@ local m = 0
 local n = 0
 local o = 0
 local p= {}
-const q = { "Blue Boost", "Pop Star", "Haste", "Focus", "Baby Love", "Melody" }
+const q = { "Blue Boost", "Pop Star Aura", "Haste", "Focus", "Baby Love", "Melody" }
 
 const function r(s)
 if s >= 1e15 then
@@ -51078,7 +51078,7 @@ const m = ac.FieldName or "None"
 		fb = d(`{m} Boost`),
 		blue = d"Blue Boost",
 		red = d"Red Boost",
-		pop = d"Pop Star",
+		pop = d"Pop Star Aura",
 		haste = d"Haste",
 		focus = d"Focus",
 		inspire = d"Inspire",
