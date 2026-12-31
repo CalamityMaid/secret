@@ -49814,41 +49814,42 @@ const ae = a.T()
 const af = a.S()
 const ag = a.a1()
 
-const ah = a.x()const ai = ah.List
-const aj = ah.Items
+const ah = a.f()
+const ai = a.x()const aj = ai.List
+const ak = ai.Items
 
-const ak = aj.Field
-const b = aj.TokensIdMap
+const b = ak.Field
+const c = ak.TokensIdMap
 
-const c= {}
-for d, e in { af, ag.Ability, ag.Loot, ag.Treats } do
-	for f, g in e do
-		c[`rbxassetid://{g.Icon}`] = g.Name
-		c[`http://www.roblox.com/asset/?id={g.Icon}`] = g.Name
+const d= {}
+for e, f in { af, ag.Ability, ag.Loot, ag.Treats } do
+	for g, h in f do
+		d[`rbxassetid://{h.Icon}`] = h.Name
+		d[`http://www.roblox.com/asset/?id={h.Icon}`] = h.Name
 	end
 end
 
-const d= {}
-for e, f in ae do
-	d[f] = true
+const e= {}
+for f, g in ae do
+	e[g] = true
 end
 
-const e = a.d()
-const f= {}
-const g = e.EggTypes
-for h, i in a.a()
+const f = a.d()
+const g= {}
+const h = f.EggTypes
+for i, j in a.a()
 .ReplicatedStorage.EggTypes:GetChildren() do
-	if i:IsA"Decal"then
-		f[i.Texture] = true
-		if not c[i.Texture] then
-			const j = string.gsub(i.Name, "Icon$", "")
-			const k = if type(g) == "table" then g[j] else nil
-			c[i.Texture] = if k and type(k.DisplayName) == "string" then k.DisplayName else j
+	if j:IsA"Decal"then
+		g[j.Texture] = true
+		if not d[j.Texture] then
+			const k = string.gsub(j.Name, "Icon$", "")
+			const l = if type(h) == "table" then h[k] else nil
+			d[j.Texture] = if l and type(l.DisplayName) == "string" then l.DisplayName else k
 		end
 	end
 end
 
-const h= {
+const i= {
 	["rbxassetid://1629649299"] = "Focus",
 	["rbxassetid://1472256444"] = "Baby Love",
 	["rbxassetid://4097473201"] = "Dark Heat",
@@ -49859,117 +49860,131 @@ const h= {
 	["rbxassetid://1442863423"] = "Blue Boost",
 }
 
-const i = "rbxassetid://1472135114"
-const j = "rbxassetid://2028574353"
-const k = "rbxassetid://1629547638"
+const j = "rbxassetid://1472135114"
+const k = "rbxassetid://2028574353"
+const l = "rbxassetid://1629547638"
+const m = "rbxassetid://3080740120"
 
-const l = e.Events
-const m = getconnections(l.CollectibleEvent.OnClientEvent)[1].Function
-local n
-const function o(p, q)
-if p == "Spawn" then
-		const r = q
-const s, t, u, v = r.Dur, r.Pos, r.ID, r.Icon
-		const w = r.Rainbow
+const n = f.Events
+const o = getconnections(n.CollectibleEvent.OnClientEvent)[1].Function
+local p
+const function q(r, s)
+if r == "Spawn" then
+		const t = s
+const u, v, w, x = t.Dur, t.Pos, t.ID, t.Icon
+		const y = t.Rainbow
 
-if not s or not t or not u or not v then
-			return n(p, r)
+if not u or not v or not w or not x then
+			return p(r, t)
 		end
 
-const x = ad(t) or "None"
-		const y = ak[x]
+const z = ad(v) or "None"
+		const A = b[z]
 
-if y then
-			local z= y.Token
-			local A
-local B= t
+if A then
+			local B= A.Token
+			local C
+local D= v
 
-if v == i or v == j then
-				const C = if v == i then "Honey" else "Treat"
-				const D = ac.token_esp_list
-				if ac.token_esp_prioritize and type(D) == "table" and D[C] == true then
-					z = y.PriorityToken
+if x == j or x == k then
+				const E = if x == j then "Honey" else "Treat"
+				const F = ac.token_esp_list
+				if ac.token_esp_prioritize and type(F) == "table" and F[E] == true then
+					B = A.PriorityToken
 				else
-					z = y.TreatToken
+					B = A.TreatToken
 				end
-			elseif v == k then
-				z = y.TokenLink
-			elseif w then
-				z = y.PriorityToken
-				A = y.Sticker
-			elseif d[v] then
-				z = y.PriorityToken
+			elseif x == l then
+				B = A.TokenLink
+			elseif y then
+				B = A.PriorityToken
+				C = A.Sticker
+			elseif e[x] then
+				B = A.PriorityToken
 			else
-				const C = h[v]
-				local D = c[v]
-				const E = ac.token_esp_list
-				const F = ac.token_esp_prioritize
-					and type(E) == "table"
+				const E = i[x]
+				local F = d[x]
+				const G = ac.token_esp_list
+				const H = ac.token_esp_prioritize
+					and type(G) == "table"
 					and (
-						(D and E[D] == true)
-						or (C and E[C] == true)
+						(F and G[F] == true)
+						or (E and G[E] == true)
 					)
 
-if (D and ac.priority_tokens[D]) or F then
-					z = y.PriorityToken
-				elseif C then
-					z = y.BuffToken
-					B = { Pos = t, Name = C }
+const I = (ah ).RbcAltMode == true
+					and (
+						x == m
+						or (
+							F
+							and (
+								string.find(string.lower(F), "jelly bean", 1, true) ~= nil
+								or string.find(string.lower(F), "jellybean", 1, true) ~= nil
+								or string.find(string.lower(F), "bean", 1, true) ~= nil
+							)
+						)
+					)
+
+if (F and ac.priority_tokens[F]) or H or I then
+					B = A.PriorityToken
+				elseif E then
+					B = A.BuffToken
+					D = { Pos = v, Name = E }
 				end
 
-if f[v] then
-					A = y.ItemToken
+if g[x] then
+					C = A.ItemToken
 				end
 			end
 
-z[u] = B
-			if A then
-				A[u] = t
+B[w] = D
+			if C then
+				C[w] = v
 			end
 
-b[u] = {
-				End = os.clock() + s,
-				Bucket1 = z,
-				Bucket2 = A,
+c[w] = {
+				End = os.clock() + u,
+				Bucket1 = B,
+				Bucket2 = C,
 			}
 		end
 
-const z = (aj ).OnTokenSpawn
-		if z then
-			pcall(z, u, t, s, v, w)
+const B = (ak ).OnTokenSpawn
+		if B then
+			pcall(B, w, v, u, x, y)
 		end
 
-if not ac.hide_tokens or ac.hide_honey_tokens and v ~= i then
-			return n(p, r)
+if not ac.hide_tokens or ac.hide_honey_tokens and x ~= j then
+			return p(r, t)
 		end
-	elseif p == "Collect" then
-		const r = q
-const s = r.ID
-		const t = (aj ).OnTokenCollect
-		if t then
-			pcall(t, s)
+	elseif r == "Collect" then
+		const t = s
+const u = t.ID
+		const v = (ak ).OnTokenCollect
+		if v then
+			pcall(v, u)
 		end
-		const u = b[s]
+		const w = c[u]
 
-if u then
-			b[s] = nil
-			u.Bucket1[s] = nil
+if w then
+			c[u] = nil
+			w.Bucket1[u] = nil
 
-const v = u.Bucket2
-			if v then
-				v[s] = nil
+const x = w.Bucket2
+			if x then
+				x[u] = nil
 			end
 		end
 	end
 
-if p ~= "Spawn" then
-		return n(p, q)
+if r ~= "Spawn" then
+		return p(r, s)
 	end
 end
 
-if m then
-	n = hookfunction(m, newcclosure(o))
-	ai[m] = true
+if o then
+	p = hookfunction(o, newcclosure(q))
+	aj[o] = true
 end
 return true
 end a.b3=function()local ab=a.cache.b3 if not ab then ab={c=aa()}a.cache.b3=ab end return ab.c end end do local function aa()
@@ -52774,6 +52789,7 @@ if ao == "field" and type(ap) == "string" then
 				ac.Set(F, false)
 			end
 			ac.Set("sprout_emergency", true)
+			(ae ).RbcAltMode = true
 			ae.Context.Cancelled = true
 			ae.Context.Cancelled2 = true
 			if an then
@@ -52790,6 +52806,7 @@ if ao == "field" and type(ap) == "string" then
 			else
 				ac.Set("sprout_emergency", false)
 			end
+			(ae ).RbcAltMode = false
 			if an then
 				an("Alt Control", "RBC Mode OFF — previous toggles restored")
 			end
