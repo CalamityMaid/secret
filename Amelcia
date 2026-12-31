@@ -58438,6 +58438,306 @@ end
 ag()
 ac.OnChange("winds_farm", ag)
 return nil
+end a.windyfarm=function()local ab=a.cache.windyfarm if not ab then ab={c=aa()}a.cache.windyfarm=ab end return ab.c end end do local function aa()a.b()
+
+-- Windy Bee farm: follows the wild Windy Bee between fields, fights it, collects
+-- its loot after each defeat and counts daily kills per account.
+const Manager = a.g()
+const Config = a.h()
+const Settings = Config.State
+const State = a.f()
+const Context = State.Context
+const Services = a.a()
+const RunService = Services.RunService
+const LocalPlayer = Services.LocalPlayer
+const HttpService = Services.HttpService
+const FieldModule = a.j()
+const SetField = FieldModule.Set
+const FindField = FieldModule.Find
+const Farm = a.aw().Farm
+
+const ENGAGE_TIMEOUT = 300
+const LOW_HEALTH = 0.25
+const LOST_GRACE = 4
+const LOOT_TIME = 20
+
+const windy = {
+	Defeats = 0,
+	Kills = 0,
+	Date = "",
+	Loaded = false,
+}
+
+const function today()
+	return os.date("%Y-%m-%d")
+end
+
+const function kill_file()
+	return "atlas/_windy_" .. tostring(LocalPlayer.UserId) .. ".json"
+end
+
+const function save_kills()
+	pcall(function()
+		if isfolder and makefolder and not isfolder("atlas") then
+			makefolder("atlas")
+		end
+		writefile(kill_file(), HttpService:JSONEncode({ date = windy.Date, kills = windy.Kills }))
+	end)
+end
+
+const function load_kills()
+	if windy.Loaded then
+		return
+	end
+	windy.Loaded = true
+	windy.Date = today()
+	windy.Kills = 0
+	pcall(function()
+		if isfile and readfile and isfile(kill_file()) then
+			const data = HttpService:JSONDecode(readfile(kill_file()))
+			if type(data) == "table" and data.date == windy.Date and type(data.kills) == "number" then
+				windy.Kills = data.kills
+			end
+		end
+	end)
+end
+
+const function refresh_day()
+	load_kills()
+	const date = today()
+	if date ~= windy.Date then
+		windy.Date = date
+		windy.Kills = 0
+		save_kills()
+	end
+end
+
+const function add_kill()
+	refresh_day()
+	windy.Kills += 1
+	save_kills()
+end
+
+const function kill_cap_reached()
+	refresh_day()
+	const cap = Settings.windy_max_kills or 0
+	if cap <= 0 then
+		return false
+	end
+	return windy.Kills >= cap
+end
+
+const function find_windy()
+	const monsters = workspace:FindFirstChild("Monsters")
+	if not monsters then
+		return nil
+	end
+	for _, model in monsters:GetChildren() do
+		if model:IsA("Model") and string.find(model.Name, "Windy Bee", 1, true) then
+			return model
+		end
+	end
+	return nil
+end
+
+const function windy_level(model)
+	const level = model:FindFirstChild("Level")
+	if level and level:IsA("NumberValue") then
+		return level.Value
+	end
+	return tonumber(string.match(model.Name, "%d+")) or 1
+end
+
+const function windy_root(model)
+	const root = model:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		return root
+	end
+	return nil
+end
+
+const function windy_field(model)
+	const root = windy_root(model)
+	if root then
+		const field = FindField(root.Position)
+		if field then
+			return field
+		end
+	end
+	const destination = model:FindFirstChild("Destination")
+	if destination and destination:IsA("Vector3Value") then
+		return FindField(destination.Value)
+	end
+	return nil
+end
+
+const function level_ok(level)
+	return level >= (Settings.windy_min or 1) and level <= (Settings.windy_max or 25)
+end
+
+const function low_health()
+	const humanoid = State.Humanoid
+	return humanoid ~= nil and humanoid.MaxHealth > 0 and humanoid.Health > 0 and humanoid.Health / humanoid.MaxHealth < LOW_HEALTH
+end
+
+const function player_here(field)
+	const root = State.Root
+	return field ~= nil and root ~= nil and FindField(root.Position) == field
+end
+
+const function respawn_if_dead()
+	if State.Humanoid.Health == 0 then
+		Context.Cancelled = nil
+		LocalPlayer.CharacterAdded:Wait()
+		task.wait(1)
+		return true
+	end
+	return false
+end
+
+const function collect_loot(field)
+	if field and State.FieldName ~= field then
+		SetField(field, true)
+	end
+	const console = State.Console
+	if console then
+		console.Status(nil, "Collecting Windy Bee Loot")
+	end
+	Context.Priority = 0
+	const started = os.clock()
+	local last_loot
+	const loot_context = { Loot = true }
+	while State.Active and not Context.Cancelled and os.clock() - started < LOOT_TIME do
+		if respawn_if_dead() then
+			continue
+		end
+		if Farm(loot_context) then
+			last_loot = os.clock()
+		end
+		if last_loot and os.clock() - last_loot > 1.5 then
+			break
+		end
+		RunService.Heartbeat:Wait()
+	end
+end
+
+-- Wait for the replacement model after the tracked one is removed.
+const function wait_replacement()
+	const deadline = os.clock() + LOST_GRACE
+	while os.clock() < deadline do
+		const model = find_windy()
+		if model then
+			return model
+		end
+		task.wait(0.2)
+	end
+	return nil
+end
+
+Manager.Add("windy", function()
+	if not Settings.windy or wreath_pending() then
+		return true
+	end
+
+	local model = find_windy()
+	if not model or kill_cap_reached() then
+		return true
+	end
+
+	local level = windy_level(model)
+	if not level_ok(level) then
+		return true
+	end
+
+	const console = State.Console
+	const started = os.clock()
+	local engaged_field = windy_field(model)
+	local was_near = player_here(engaged_field)
+
+	while State.Active and not Context.Cancelled do
+		if os.clock() - started > ENGAGE_TIMEOUT then
+			break
+		end
+		if wreath_pending() or not Settings.windy then
+			break
+		end
+		if respawn_if_dead() then
+			continue
+		end
+		if low_health() then
+			if console then
+				console.Status(nil, "Leaving Windy Bee (low health)")
+			end
+			break
+		end
+
+		if model.Parent then
+			level = windy_level(model)
+			if not level_ok(level) then
+				break
+			end
+
+			const field = windy_field(model)
+			if field then
+				engaged_field = field
+				if State.FieldName ~= field then
+					SetField(field, true)
+				end
+			end
+			if player_here(engaged_field) then
+				was_near = true
+			end
+
+			if console then
+				console.Status(nil, "Killing Windy Bee", "(Lvl " .. tostring(level) .. ")", "in", engaged_field or "unknown field")
+			end
+			Farm()
+			RunService.Heartbeat:Wait()
+			continue
+		end
+
+		-- The tracked model was removed: defeated (replaced by a higher level) or gone.
+		const previous_level = level
+		const previous_field = engaged_field
+		const replacement = wait_replacement()
+
+		if replacement then
+			const new_level = windy_level(replacement)
+			model = replacement
+			if new_level > previous_level then
+				windy.Defeats += 1
+				add_kill()
+				collect_loot(previous_field)
+				if kill_cap_reached() then
+					break
+				end
+			end
+			engaged_field = windy_field(model) or previous_field
+			was_near = player_here(engaged_field)
+			continue
+		end
+
+		if was_near then
+			add_kill()
+		end
+		collect_loot(previous_field)
+		break
+	end
+
+	if Context.Cancelled then
+		return false
+	end
+	return true
+end)
+
+const function refresh()
+	Manager.EnabledTasks.windy = if Settings.windy then true else nil
+end
+
+refresh()
+Config.OnChange("windy", refresh)
+
+return windy
 end a.cJ=function()local ab=a.cache.cJ if not ab then ab={c=aa()}a.cache.cJ=ab end return ab.c end end do local function aa()
 const ab = a.g()
 const ac = a.h().State
@@ -62765,6 +63065,7 @@ a.cC()
 a.cD()
 a.cE()
 a.cI()
+a.windyfarm()
 a.cJ()
 a.cK()
 a.cM()
