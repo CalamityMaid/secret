@@ -58202,6 +58202,118 @@ if not ap then
 
 return ai(aj, ae, ap, 64, ak)
 end, true, { "NoFarm", "NoWait" })
+-- Restore the task triggered when "Change Field (Alt)" receives a combo coconut.
+do
+	local Field = a.j()
+	local FieldAvailable = a.cF()
+	local Items = a.x().Items
+
+	local function combo_field_task(context)
+		if not ad.combo or not ad.combo_field then
+			ab.EnabledTasks.combococonutfield = nil
+			return true
+		end
+
+		local now = os.clock()
+		for pos, data in ae do
+			if data.End <= now then
+				ae[pos] = nil
+			end
+		end
+
+		if not next(ae) then
+			ab.EnabledTasks.combococonutfield = nil
+			ab.EnabledTasks.combo = nil
+			return true
+		end
+
+		if ad.combo_amount < 100 then
+			local started, combo = ah("Coconut Combo")
+			if started and combo and workspace:GetServerTimeNow() - started < 10 and combo >= ad.combo_amount then
+				return true
+			end
+		end
+
+		local position = ac.Root.Position
+		local speed = math.max(ac.Humanoid.WalkSpeed, 1)
+		local vicious = Items.Vicious
+		local target, target_field
+		local best_distance = math.huge
+		local best_reachable = false
+
+		for pos, data in ae do
+			local field = af(pos, data, ae, pos)
+			if field and FieldAvailable(field) then
+				local dx = pos.X - position.X
+				local dz = pos.Z - position.Z
+				local distance = math.sqrt(dx * dx + dz * dz)
+				local travel = math.max(distance - 8, 0) / speed
+				local dangerous = false
+
+				if vicious and vicious.Field == field then
+					if vicious.Root and Items.Avoid then
+						dangerous = ag(Items.Avoid, position, pos)
+					end
+				end
+
+				local reachable = data.End - now > travel
+
+				-- Prefer coconuts reachable on foot; cannons may still reach the others.
+				if not dangerous and (
+					not target
+					or (reachable and not best_reachable)
+					or (reachable == best_reachable and distance < best_distance)
+				) then
+					target = pos
+					target_field = field
+					best_distance = distance
+					best_reachable = reachable
+				end
+			end
+		end
+
+		if not target then
+			return true
+		end
+
+		if ac.FieldName ~= target_field then
+			Field.Set(target_field, true)
+		end
+
+		ab.EnabledTasks.combo = true
+		context.ComboField = true
+		context.SkipMats = true
+		context.Origin = target
+
+		if ac.Console then
+			ac.Console.Status(true, "Farming Coconut Combo in", target_field)
+		end
+
+		return "farm"
+	end
+
+	-- Match the upstream order: just before following the main account.
+	-- Insert directly so the priorities of subsequently registered tasks stay unchanged.
+	local priority = assert(ab.Priorities.follow) - 1
+	local entry = {
+		Name = "combococonutfield",
+		Priority = priority,
+		FN = combo_field_task,
+	}
+	local inserted = false
+	for index, queued in ab.Queue do
+		if queued.Priority >= priority then
+			table.insert(ab.Queue, index, entry)
+			inserted = true
+			break
+		end
+	end
+	if not inserted then
+		table.insert(ab.Queue, entry)
+	end
+	ab.Priorities.combococonutfield = priority
+end
+
 return nil
 end a.cX=function()local ab=a.cache.cX if not ab then ab={c=aa()}a.cache.cX=ab end return ab.c end end do local function aa()
 const ab = a.g()
