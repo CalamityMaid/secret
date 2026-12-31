@@ -53298,9 +53298,26 @@ if s then
 		end
 	end
 
-for t in g do
-		if not o[t] then
-			h(t)
+const t = workspace:FindFirstChild"Collectibles"
+if t then
+		for u, v in t:GetChildren() do
+			if v:IsA"BasePart"and v.Transparency < 0.95 then
+				const w = v:FindFirstChild"FrontDecal"or v:FindFirstChildWhichIsA"Decal"
+if w and w:IsA"Decal"then
+					const x = w.Texture
+					if string.find(x, "8083943936", 1, true) then
+						m(v, "SURPRISE PARTY", ak(255, 130, 235), o)
+					elseif string.find(x, "8083436978", 1, true) then
+						m(v, "BALLOON TOKEN", an, o)
+					end
+				end
+			end
+		end
+	end
+
+for u in g do
+		if not o[u] then
+			h(u)
 		end
 	end
 end
