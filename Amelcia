@@ -4,6 +4,48 @@ SPDX-License-Identifier: AGPL-3.0-only
 Licensed strictly under GNU AGPL version 3 (no later version).
 Provided without warranty; see LICENSE.
 ]]
+-- Honey Wreath convert fixes: shared state between convert, wreath and toys.
+const wreath_fix = {
+	PendingSince = nil :: number?,
+	Aborted = false,
+	FieldCap = nil :: number?,
+}
+const WREATH_PENDING_TIMEOUT = 75
+
+const function wreath_pending(): boolean
+	const since = wreath_fix.PendingSince
+	if not since then
+		return false
+	end
+	if os.clock() - since > WREATH_PENDING_TIMEOUT then
+		wreath_fix.PendingSince = nil
+		return false
+	end
+	return true
+end
+
+-- Same bag logic as the convert decision: outside a field, judge against the
+-- last in-field capacity. Also requires at least 801 pollen.
+const function wreath_bag_ok(config: any, state: any, player: any, find_field: any): boolean
+	const stats = player.CoreStats
+	const pollen = stats.Pollen.Value
+	local capacity = stats.Capacity.Value
+	const root = state.Root
+	const in_field = root ~= nil and find_field(root.Position) ~= nil
+	if in_field then
+		if capacity > 0 then
+			wreath_fix.FieldCap = capacity
+		end
+	elseif wreath_fix.FieldCap and wreath_fix.FieldCap > capacity then
+		capacity = wreath_fix.FieldCap
+	end
+	if capacity <= 0 then
+		return false
+	end
+	const pct = pollen / capacity * 100
+	return pct >= config.convert_honey_at and pollen >= 801
+end
+
 local a={cache={}}do do local function b()
 
 const function c(d)
@@ -57426,6 +57468,12 @@ if r then
 	end
 
 	o.Status(nil, "Doing", l)
+	if l == "Honey Wreath" and not wreath_bag_ok(af, ad, am, aj.Find) then
+		-- Bag no longer qualifies; skip this wreath attempt without a cooldown.
+		wreath_fix.Aborted = true
+		wreath_fix.PendingSince = nil
+		return true
+	end
 	if l == "Stockings" then
 		-- Stockings fix: remember what was around before using the stockings.
 		stockings_before = stockings_snapshot(m.Position)
@@ -57809,9 +57857,11 @@ const aj
 
 = {}
 
-const function ak(al, am)
+const function ak(al, am, force)
 const an = aj[al]
-	if an then
+	if an and force then
+		aj[al] = nil
+	elseif an then
 		if os.clock() < an then
 			return true
 		end
@@ -57917,11 +57967,41 @@ const an = al()
 	return an ~= nil and af.GetCooldown(ai, an.Instance, ae()) <= 0
 end
 
+const function wreath_restore_mask(an)
+	-- Switch back to the gathering mask right after the wreath.
+	const target = ac.convert_default_mask or "Diamond Mask"
+	const deadline = os.clock() + 6
+	local tries = 0
+	while true do
+		const char = ad.Character
+		if char and char:FindFirstChild(target) then
+			return true
+		end
+		if an.Cancelled or tries >= 8 or (tries > 0 and os.clock() > deadline) then
+			return false
+		end
+		tries += 1
+		ag(target, nil, true)
+		if ad.Character and ad.Character:FindFirstChild(target) then
+			return true
+		end
+		task.wait(0.75)
+	end
+end
+
 ab.Add("wreath", function(an)
 	ab.EnabledTasks.wreath = nil
+	wreath_fix.Aborted = false
 
 const ao = al()
 	if not ao or not am() then
+		wreath_fix.PendingSince = nil
+		return true
+	end
+
+	-- Recheck the bag before equipping Honey Mask.
+	if not wreath_bag_ok(ac, ad, game:GetService("Players").LocalPlayer, a.j().Find) then
+		wreath_fix.PendingSince = nil
 		return true
 	end
 
@@ -57930,14 +58010,25 @@ if
 		and not ad.Character:FindFirstChild"Honey Mask"
 and not ag"Honey Mask"
 then
+		wreath_fix.PendingSince = nil
 		return false
 	end
 
 const ap = ah() and af.DoToy(ai, ao)
 
+	if wreath_fix.Aborted then
+		wreath_fix.Aborted = false
+		wreath_fix.PendingSince = nil
+		wreath_restore_mask(an)
+		return true
+	end
+
 if not an.Cancelled then
 		ak = os.clock() + aj
 	end
+
+	wreath_fix.PendingSince = nil
+	wreath_restore_mask(an)
 
 return ap
 end, nil, { "Passive" })
@@ -58524,6 +58615,7 @@ cw_in_field = an.Root ~= nil and ai(an.Root.Position) ~= nil
 if cw_in_field then
 	if h > 0 then
 		cw_field_cap = h
+		wreath_fix.FieldCap = h
 	end
 elseif cw_field_cap and cw_field_cap > h then
 	h = cw_field_cap
@@ -58712,8 +58804,22 @@ or ae.GetBuffInfo"Festive Blessing"
 const v = af()
 	const w = v.PlayerActiveTimes
 
+	-- A queued Honey Wreath gets the bag: don't convert it another way first.
+	const wreath_blocked = wreath_pending()
+
+	-- Prefer the wreath over the Micro-Converter when the wreath is ready.
+	const wreath_preferred = not wreath_blocked
+		and not ad.sprout_emergency
+		and ad.convert_honey
+		and ad.convert_instant
+		and ad.convert_allowed_instants
+		and ad.convert_allowed_instants["Honey Wreath"]
+		and al()
+
 if
 		m
+		and not wreath_blocked
+		and not wreath_preferred
 		and ad.convert_instant
 		and ad.convert_allowed_instants
 		and ad.convert_allowed_instants["Micro Converter"]
@@ -58732,12 +58838,18 @@ if ad.sprout_emergency then
 	end
 
 if n and p > 0 then
+		if wreath_pending() then
+			return nil
+		end
 		return "honey"
 	end
 
 const x = if ad.convert_balloon then af().HiveBalloon else nil
 
 if n and x and i() then
+		if wreath_pending() then
+			return nil
+		end
 		return "balloon"
 	end
 
@@ -58747,6 +58859,9 @@ if x then
 		const y = ae.GetBuffInfo"Balloon Blessing"
 if not y or 3600 - (s - y) <= ad.convert_balloon_at * 60 then
 			if n then
+				if wreath_pending() then
+					return nil
+				end
 				return k(m, t, w)
 			end
 
@@ -58756,6 +58871,9 @@ cw_balloon_due = true
 			end
 
 if (cw_in_field or cw_pct >= ad.convert_honey_at) and not cw_waiting(cw_balloon_since) then
+				if wreath_pending() then
+					return nil
+				end
 				return k(m, t, w)
 			end
 		end
@@ -58779,7 +58897,14 @@ if
 			or (u.Position - ag.MasterRoomShop).Magnitude < 20
 		)
 	then
+		if wreath_blocked then
+			return nil
+		end
+
 		if x and i() then
+			if wreath_pending() then
+				return nil
+			end
 			return k(m, t, w)
 		end
 
@@ -58924,7 +59049,14 @@ if not u and not p and not v then
 	elseif u == "wreath" and not p then
 		am.ReportMainConverting(true)
 		ac.EnabledTasks.wreath = true
+		wreath_fix.PendingSince = os.clock()
 		return false
+	end
+
+	if wreath_pending() and u ~= "wreath" then
+		-- Don't start another conversion while the queued wreath is pending.
+		am.ReportMainConverting(false)
+		return true
 	end
 
 am.ReportMainConverting(true)
