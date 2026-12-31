@@ -2107,7 +2107,6 @@ k("Update Found", `{p}: {q}\nDownloading & hot-reloading...`)
 
 if writefile then
 		pcall(writefile, "atlas_custom.lua", s)
-		pcall(writefile, j, p)
 	end
 
 const t, u = loadstring(s)
@@ -2130,6 +2129,20 @@ local v= {}
 	end
 	(_G )._atlas_hot_config = v;
 	(_G )._atlas_loaded_sha = p
+if isfolder and makefolder then
+	pcall(function()
+		if not isfolder("atlas") then
+			makefolder("atlas")
+		end
+	end)
+end
+if writefile then
+	pcall(writefile, j, p)
+end
+(_G)._atlas_autoupdate_attempted = p
+if type((_G)._atlas_autoupdate_poll) == "table" then
+	(_G)._atlas_autoupdate_poll.baseline = p
+end
 
 pcall(c.SaveConfig, true)
 
@@ -58209,9 +58222,33 @@ const b = ap.WaitWhile
 const c = ap.RunService
 const d = ap.LocalPlayer
 
-local e const function f()	const g = d.CoreStats.Pollen.Value
-	const h = d.CoreStats.Capacity.Value
+local e
+local cw_field_cap
+local cw_pct = 0
+local cw_in_field = true
+local cw_balloon_since
+local cw_alt_since
+
+const function cw_waiting(since)
+	return ad.convert_wait and (not since or os.clock() - since < ad.convert_wait_time)
+end
+
+const function f()	const g = d.CoreStats.Pollen.Value
+	local h = d.CoreStats.Capacity.Value
+
+-- Field Capacity inflates Capacity while standing in a field; judge the bag
+-- against the last in-field capacity while the character is outside any field.
+cw_in_field = an.Root ~= nil and ai(an.Root.Position) ~= nil
+if cw_in_field then
+	if h > 0 then
+		cw_field_cap = h
+	end
+elseif cw_field_cap and cw_field_cap > h then
+	h = cw_field_cap
+end
+
 	const i = g / h * 100
+cw_pct = i
 
 if ad.convert_wait then
 		const j = math.min(ad.convert_honey_at, 95)
@@ -58410,11 +58447,28 @@ if n and x and i() then
 		return "balloon"
 	end
 
+local cw_balloon_due = false
+
 if x then
 		const y = ae.GetBuffInfo"Balloon Blessing"
 if not y or 3600 - (s - y) <= ad.convert_balloon_at * 60 then
-			return k(m, t, w)
+			if n then
+				return k(m, t, w)
+			end
+
+cw_balloon_due = true
+			if not cw_balloon_since then
+				cw_balloon_since = os.clock()
+			end
+
+if (cw_in_field or cw_pct >= ad.convert_honey_at) and not cw_waiting(cw_balloon_since) then
+				return k(m, t, w)
+			end
 		end
+	end
+
+if not cw_balloon_due then
+		cw_balloon_since = nil
 	end
 
 if ad.convert_wait and (not e or os.clock() - e < ad.convert_wait_time) then
@@ -58553,7 +58607,19 @@ const s = m.Phase
 	const t = m.Platform.Value
 	const u = l(true, s.Value ~= "Idle")
 
-const v = not p and am.ShouldAltConvertWithMain()
+local v = not p and am.ShouldAltConvertWithMain()
+
+if v then
+	if not cw_alt_since then
+		cw_alt_since = os.clock()
+	end
+
+if not u and ((not cw_in_field and cw_pct < ad.convert_honey_at) or cw_waiting(cw_alt_since)) then
+		v = false
+	end
+else
+	cw_alt_since = nil
+end
 
 if not u and not p and not v then
 		am.ReportMainConverting(false)
@@ -62251,7 +62317,604 @@ a.dq()
 a.dr()
 
 return true
-end a.ds=function()local ab=a.cache.ds if not ab then ab={c=aa()}a.cache.ds=ab end return ab.c end end end
+end a.ds=function()local ab=a.cache.ds if not ab then ab={c=aa()}a.cache.ds=ab end return ab.c end end do local function aa()
+-- Opt-in automatic updates from the public repo (CalamityMaid/secret, file "Amelcia").
+-- The choice is stored in atlas/_autoupdate.json and shared by every account on this PC.
+const Config = a.h()
+const State = a.f()
+const Tasks = a.E()
+const HttpService = a.a().HttpService
+
+const CHOICE_FILE = "atlas/_autoupdate.json"
+const SHA_FILE = "atlas/_last_commit.txt"
+const UPDATE_API = "https://api.github.com/repos/CalamityMaid/secret/commits/main"
+const POLL_SECONDS = 300
+const JITTER_SECONDS = 45
+const MAX_BACKOFF_SECONDS = 3600
+const TASK_NAME = "auto_update"
+const PROMPT_TEXT = "Allow automatic updates from the public repo?"
+
+const request_fn: any = (request or http_request)
+const G = _G
+
+type Choice = { allowed: boolean, asked_at: number? }
+
+-- ---------- choice file ----------
+
+const function read_choice(): Choice?
+	if not isfile or not readfile then
+		return nil
+	end
+
+	const ok, exists = pcall(isfile, CHOICE_FILE)
+	if not ok or not exists then
+		return nil
+	end
+
+	const ok_read, raw = pcall(readfile, CHOICE_FILE)
+	if not ok_read or type(raw) ~= "string" then
+		return nil
+	end
+
+	const ok_json, data = pcall(HttpService.JSONDecode, HttpService, raw)
+	if not ok_json or type(data) ~= "table" or type(data.allowed) ~= "boolean" then
+		return nil
+	end
+
+	return data
+end
+
+const function write_choice(allowed: boolean): boolean
+	if not writefile then
+		return false
+	end
+
+	if isfolder and makefolder then
+		const ok_dir, exists = pcall(isfolder, "atlas")
+		if ok_dir and not exists then
+			pcall(makefolder, "atlas")
+		end
+	end
+
+	const ok_json, encoded = pcall(HttpService.JSONEncode, HttpService, {
+		allowed = allowed,
+		asked_at = os.time(),
+	})
+	if not ok_json then
+		return false
+	end
+
+	const ok_write = pcall(writefile, CHOICE_FILE, encoded)
+	return ok_write
+end
+
+-- ---------- running build ----------
+
+const function short(sha: string): string
+	return string.lower(string.sub(sha, 1, 7))
+end
+
+-- The SHA this instance is running. After a hot-reload the updater stores it in _G;
+-- on a cold start fall back to atlas/_last_commit.txt (written next to atlas_custom.lua
+-- by the updater). nil means unknown.
+const function running_sha(): string?
+	const loaded = G._atlas_loaded_sha
+	if type(loaded) == "string" and #loaded >= 7 then
+		return short(loaded)
+	end
+
+	if isfile and readfile then
+		const ok, exists = pcall(isfile, SHA_FILE)
+		if ok and exists then
+			const ok_read, raw = pcall(readfile, SHA_FILE)
+			if ok_read and type(raw) == "string" then
+				const hex = string.match(raw, "^%s*(%x%x%x%x%x%x%x+)")
+				if hex then
+					return short(hex)
+				end
+			end
+		end
+	end
+
+	return nil
+end
+
+-- Remember this instance's own build: atlas/_last_commit.txt is shared by all accounts.
+local initial_sha: string? = nil
+
+-- ---------- polling state (kept in _G so it survives hot-reloads) ----------
+
+type PollState = {
+	etag: string?,
+	etag_sha: string?,
+	baseline: string?,
+	backoff: number,
+	blocked_until: number,
+}
+
+const poll: PollState = if type(G._atlas_autoupdate_poll) == "table"
+	then G._atlas_autoupdate_poll
+	else { backoff = 0, blocked_until = 0 }
+G._atlas_autoupdate_poll = poll
+
+const function header(headers: any, name: string): string?
+	if type(headers) ~= "table" then
+		return nil
+	end
+
+	const direct = headers[name]
+	if direct ~= nil then
+		return tostring(direct)
+	end
+
+	const lower = string.lower(name)
+	for k, v in headers do
+		if type(k) == "string" and string.lower(k) == lower then
+			return tostring(v)
+		end
+	end
+
+	return nil
+end
+
+const function notify(title: string, text: string)
+	const n = State.Notify
+	if n then
+		pcall(n, title, text)
+	end
+end
+
+-- Don't reload in the middle of converting at the hive; wait for a later check.
+const function busy(): boolean
+	const t1 = State.Task1
+	const t2 = State.Task2
+	return (t1 ~= nil and t1.Name == "convert") or (t2 ~= nil and t2.Name == "convert")
+end
+
+const function allowed_now(): boolean
+	const choice = read_choice()
+	return choice ~= nil and choice.allowed == true
+end
+
+-- Returns seconds to wait until the next poll.
+local pending_remote: string? = nil
+local unloaded = false
+
+const function apply_update(remote: string): number
+	const normal = POLL_SECONDS + math.random(-JITTER_SECONDS, JITTER_SECONDS)
+	pending_remote = nil
+
+	if (initial_sha or poll.baseline) == remote then
+		return normal
+	end
+
+	if G._atlas_autoupdate_attempted == remote then
+		-- Already tried this commit (e.g. download failed or it didn't stick); don't loop.
+		return normal
+	end
+
+	if busy() then
+		-- Wait locally; don't spend GitHub requests while converting.
+		pending_remote = remote
+		return 30
+	end
+
+	if unloaded or not allowed_now() or not State.Active then
+		return normal
+	end
+
+	G._atlas_autoupdate_attempted = remote
+	notify("Automatic Update", `New version {remote} found, updating...`)
+	-- Same path as the Home tab "Check For Updates" button (download + hot-reload).
+	-- Run separately because unloading the old instance cancels the polling task.
+	task.spawn(function()
+		if not unloaded and State.Active and allowed_now() then
+			Config.RunAction("check_update")
+		end
+	end)
+	return normal
+end
+
+const function check_once(): number
+	if poll.blocked_until > os.clock() then
+		return poll.blocked_until - os.clock()
+	end
+
+	if pending_remote then
+		return apply_update(pending_remote)
+	end
+	const normal = POLL_SECONDS + math.random(-JITTER_SECONDS, JITTER_SECONDS)
+
+	if not request_fn then
+		return normal
+	end
+
+	const headers: { [string]: string } = { ["User-Agent"] = "Atlas-BSS-Custom" }
+	if poll.etag then
+		headers["If-None-Match"] = poll.etag
+	end
+
+	const ok, res = pcall(request_fn, {
+		Method = "GET",
+		Url = UPDATE_API,
+		Headers = headers,
+	})
+
+	if not ok or type(res) ~= "table" then
+		poll.backoff = math.min(MAX_BACKOFF_SECONDS, math.max(POLL_SECONDS, poll.backoff * 2))
+		return poll.backoff + math.random(0, JITTER_SECONDS)
+	end
+
+	const status = tonumber(res.StatusCode) or 0
+
+	if (status == 200 or status == 304) then
+		const remaining = tonumber(header(res.Headers, "X-RateLimit-Remaining"))
+		const reset = tonumber(header(res.Headers, "X-RateLimit-Reset"))
+		if remaining ~= nil and remaining <= 5 then
+			const delay = if reset then reset - os.time() else POLL_SECONDS * 2
+			poll.blocked_until = os.clock() + math.clamp(delay, 1, MAX_BACKOFF_SECONDS) + math.random(1, JITTER_SECONDS)
+		end
+	end
+
+	if status == 403 or status == 429 then
+		-- Rate limited: honour Retry-After / X-RateLimit-Reset when present, else back off exponentially.
+		poll.backoff = math.min(MAX_BACKOFF_SECONDS, math.max(POLL_SECONDS * 2, poll.backoff * 2))
+		local wait_for = poll.backoff
+
+		const retry_after = tonumber(header(res.Headers, "Retry-After"))
+		if retry_after and retry_after > wait_for then
+			wait_for = retry_after
+		end
+
+		const remaining = tonumber(header(res.Headers, "X-RateLimit-Remaining"))
+		const reset = tonumber(header(res.Headers, "X-RateLimit-Reset"))
+		if reset and (remaining == nil or remaining <= 0) then
+			const until_reset = reset - os.time()
+			if until_reset > wait_for then
+				wait_for = until_reset
+			end
+		end
+
+		wait_for = math.min(wait_for, MAX_BACKOFF_SECONDS * 2) + math.random(0, JITTER_SECONDS)
+		poll.blocked_until = os.clock() + wait_for
+		return wait_for
+	end
+
+	local remote: string? = nil
+
+	if status == 304 then
+		remote = poll.etag_sha
+	elseif status == 200 and type(res.Body) == "string" then
+		const ok_json, data = pcall(HttpService.JSONDecode, HttpService, res.Body)
+		if ok_json and type(data) == "table" and type(data.sha) == "string" and #data.sha >= 7 then
+			remote = short(data.sha)
+			const etag = header(res.Headers, "ETag")
+			if etag then
+				poll.etag = etag
+				poll.etag_sha = remote
+			end
+		end
+	end
+
+	if not remote then
+		poll.backoff = math.min(MAX_BACKOFF_SECONDS, math.max(POLL_SECONDS, poll.backoff * 2))
+		return poll.backoff + math.random(0, JITTER_SECONDS)
+	end
+
+	poll.backoff = 0
+
+	const running = initial_sha or poll.baseline
+	if not running then
+		-- Unknown build: assume it is current and only react to commits that land from now on.
+		poll.baseline = remote
+		return normal
+	end
+
+	if remote == running then
+		return normal
+	end
+
+	return apply_update(remote)
+end
+
+local generation = 0
+
+const function stop_polling()
+	generation += 1
+	const current = Tasks.Get(TASK_NAME)
+	if current and current ~= coroutine.running() then
+		Tasks.Cancel(TASK_NAME)
+	end
+end
+
+const function start_polling()
+	generation += 1
+	const my_generation = generation
+
+	Tasks.Add(TASK_NAME, function()
+		-- Small random start delay so several accounts don't hit GitHub at the same moment.
+		local wait_for = math.random(20, 90)
+		while State.Active and my_generation == generation do
+			const deadline = os.clock() + wait_for
+			while State.Active and my_generation == generation and os.clock() < deadline do
+				task.wait(2)
+			end
+
+			if not State.Active or my_generation ~= generation then
+				break
+			end
+
+			if not allowed_now() then
+				break
+			end
+
+			const ok, next_wait = pcall(check_once)
+			wait_for = if ok and type(next_wait) == "number" then next_wait else POLL_SECONDS
+		end
+	end)
+end
+
+-- ---------- toggle (Home tab, under "Check For Updates") ----------
+
+local refresh_toggle: (() -> ())? = nil
+
+const function set_allowed(allowed: boolean)
+	const saved = write_choice(allowed)
+	if not saved then
+		notify("Automatic Updates", "Could not save atlas/_autoupdate.json")
+	end
+
+	if allowed then
+		start_polling()
+	else
+		stop_polling()
+	end
+
+	if refresh_toggle then
+		refresh_toggle()
+	end
+end
+
+const function find_update_button(screen: Instance): TextButton?
+	for _, d in screen:GetDescendants() do
+		if d:IsA("TextButton") and d.Text == "Check For Updates" then
+			return d
+		end
+	end
+	return nil
+end
+
+const function add_toggle(screen: ScreenGui)
+	const button = find_update_button(screen)
+	const parent = if button then button.Parent else nil
+	if not button or not parent then
+		return
+	end
+
+	const row = Instance.new("Frame")
+	row.Name = "AutomaticUpdatesToggle"
+	row.BackgroundTransparency = 1
+	row.Size = UDim2.new(1, -20, 0, 20)
+	row.LayoutOrder = button.LayoutOrder
+
+	const box = Instance.new("TextButton")
+	box.AutoButtonColor = false
+	box.BackgroundTransparency = 0.4
+	box.BorderSizePixel = 0
+	box.Font = Enum.Font.SourceSans
+	box.TextColor3 = Color3.new(1, 1, 1)
+	box.TextSize = 18
+	box.Size = UDim2.fromOffset(20, 20)
+	box.BackgroundColor3 = button.BackgroundColor3
+	const corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 4)
+	corner.Parent = box
+	box.Parent = row
+
+	const label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamMedium
+	label.TextColor3 = Color3.fromRGB(200, 200, 200)
+	label.TextSize = 13
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.Position = UDim2.fromOffset(25, 0)
+	label.Size = UDim2.new(1, -25, 0, 20)
+	label.Text = "Automatic Updates"
+	label.Parent = box
+
+	-- Keep it directly below the update button. Folder children all share LayoutOrder 0,
+	-- so number them in their current order and slot the toggle right after the button.
+	const ordered: { GuiObject } = {}
+	const seen: { [GuiObject]: number } = {}
+	for _, sibling in parent:GetChildren() do
+		if sibling:IsA("GuiObject") then
+			table.insert(ordered, sibling)
+			seen[sibling] = #ordered
+		end
+	end
+	table.sort(ordered, function(x, y)
+		if x.LayoutOrder ~= y.LayoutOrder then
+			return x.LayoutOrder < y.LayoutOrder
+		end
+		return seen[x] < seen[y]
+	end)
+	local n = 0
+	for _, sibling in ordered do
+		n += 1
+		sibling.LayoutOrder = n
+		if sibling == button then
+			n += 1
+			row.LayoutOrder = n
+		end
+	end
+
+	refresh_toggle = function()
+		box.Text = if allowed_now() then utf8.char(10003) else ""
+	end
+	refresh_toggle()
+
+	box.Activated:Connect(function()
+		set_allowed(not allowed_now())
+	end)
+
+	row.Parent = parent
+end
+
+-- ---------- first-launch consent ----------
+
+local prompt_open = false
+
+const function button_color(screen: ScreenGui): Color3
+	const b = find_update_button(screen)
+	return if b then b.BackgroundColor3 else Color3.fromRGB(41, 74, 122)
+end
+
+const function show_prompt(screen: ScreenGui, library: any)
+	if prompt_open then
+		return
+	end
+	prompt_open = true
+
+	-- Switch to the Home tab (the first tab) so the prompt appears on Home.
+	if library and type(library.Tabs) == "table" and library.Tabs[1] then
+		pcall(function()
+			library.Tabs[1].Select()
+		end)
+	end
+
+	const overlay = Instance.new("TextButton")
+	overlay.Name = "AutoUpdateConsent"
+	overlay.Text = ""
+	overlay.AutoButtonColor = false
+	overlay.BackgroundColor3 = Color3.new(0, 0, 0)
+	overlay.BackgroundTransparency = 0.45
+	overlay.BorderSizePixel = 0
+	overlay.Size = UDim2.fromScale(1, 1)
+	overlay.ZIndex = 1000
+	overlay.Active = true
+
+	const dialog = Instance.new("Frame")
+	dialog.Active = true
+	dialog.AnchorPoint = Vector2.new(0.5, 0.5)
+	dialog.Position = UDim2.fromScale(0.5, 0.5)
+	dialog.Size = UDim2.fromOffset(320, 150)
+	dialog.BackgroundColor3 = Color3.fromRGB(27, 27, 29)
+	dialog.BorderSizePixel = 0
+	dialog.ZIndex = 1001
+	const dcorner = Instance.new("UICorner")
+	dcorner.CornerRadius = UDim.new(0, 4)
+	dcorner.Parent = dialog
+
+	const bar = Instance.new("Frame")
+	bar.BackgroundColor3 = Color3.fromRGB(33, 33, 33)
+	bar.BorderSizePixel = 0
+	bar.Size = UDim2.new(1, 0, 0, 25)
+	bar.ZIndex = 1002
+	const bcorner = Instance.new("UICorner")
+	bcorner.CornerRadius = UDim.new(0, 4)
+	bcorner.Parent = bar
+	bar.Parent = dialog
+
+	const title = Instance.new("TextLabel")
+	title.BackgroundTransparency = 1
+	title.Font = Enum.Font.GothamBold
+	title.TextSize = 13
+	title.TextColor3 = Color3.new(1, 1, 1)
+	title.Text = "Automatic Updates"
+	title.Size = UDim2.new(1, 0, 1, 0)
+	title.ZIndex = 1003
+	title.Parent = bar
+
+	const message = Instance.new("TextLabel")
+	message.BackgroundTransparency = 1
+	message.Font = Enum.Font.GothamMedium
+	message.TextSize = 14
+	message.TextColor3 = Color3.fromRGB(220, 220, 220)
+	message.TextWrapped = true
+	message.Text = PROMPT_TEXT
+	message.Position = UDim2.fromOffset(12, 35)
+	message.Size = UDim2.new(1, -24, 0, 50)
+	message.ZIndex = 1002
+	message.Parent = dialog
+
+	const hint = Instance.new("TextLabel")
+	hint.BackgroundTransparency = 1
+	hint.Font = Enum.Font.Gotham
+	hint.TextSize = 11
+	hint.TextColor3 = Color3.fromRGB(160, 160, 160)
+	hint.TextWrapped = true
+	hint.Text = "You can change this later with the Automatic Updates switch under Check For Updates on the Home tab."
+	hint.Position = UDim2.fromOffset(12, 82)
+	hint.Size = UDim2.new(1, -24, 0, 28)
+	hint.ZIndex = 1002
+	hint.Parent = dialog
+
+	const function make_button(text: string, x: number, color: Color3): TextButton
+		const b = Instance.new("TextButton")
+		b.AutoButtonColor = false
+		b.Font = Enum.Font.GothamBold
+		b.TextSize = 13
+		b.TextColor3 = Color3.new(1, 1, 1)
+		b.Text = text
+		b.BackgroundColor3 = color
+		b.BorderSizePixel = 0
+		b.AnchorPoint = Vector2.new(0, 1)
+		b.Position = UDim2.new(x, 0, 1, -10)
+		b.Size = UDim2.fromOffset(140, 24)
+		b.ZIndex = 1002
+		const c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(0, 4)
+		c.Parent = b
+		b.Parent = dialog
+		return b
+	end
+
+	const allow = make_button("Allow", 0.04, button_color(screen))
+	const keep_off = make_button("Keep off", 0.52, Color3.fromRGB(52, 53, 56))
+
+	const function answer(allowed: boolean)
+		prompt_open = false
+		overlay:Destroy()
+		set_allowed(allowed)
+	end
+
+	allow.Activated:Connect(function()
+		answer(true)
+	end)
+	keep_off.Activated:Connect(function()
+		answer(false)
+	end)
+
+	dialog.Parent = overlay
+	overlay.Parent = screen
+end
+
+const function Start(library: any)
+	initial_sha = running_sha()
+	const screen: ScreenGui? = if library and library.Screen then library.Screen else G.atlas
+	if not screen then
+		return
+	end
+
+	add_toggle(screen)
+
+	const choice = read_choice()
+	if choice == nil then
+		show_prompt(screen, library)
+	elseif choice.allowed then
+		start_polling()
+	end
+
+	screen.Destroying:Connect(function()
+		unloaded = true
+		pending_remote = nil
+		stop_polling()
+		refresh_toggle = nil
+	end)
+end
+
+return Start
+end a.dt=function()local ab=a.cache.dt if not ab then ab={c=aa()}a.cache.dt=ab end return ab.c end end end
 
 while not game:IsLoaded() do
 	task.wait()
@@ -62305,3 +62968,5 @@ ai()
 a.b4()
 a.ds()
 a.aw().Start()
+
+pcall(a.dt(), ah)
