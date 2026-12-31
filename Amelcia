@@ -46109,6 +46109,11 @@ ab.Switch("Instant Convert", "convert_instant", false),
 				"Ticket Converters",
 				"Whirligig",
 			}, nil, { Multiple = true, Width = 250, ShowIf = { Id = "convert_instant" } }),
+			ab.Slider("Keep Minimum Whirligigs", "convert_whirligig_reserve", 0, 250, 0, {
+				Indent = true,
+				Step = 1,
+				ShowIf = { Id = "convert_instant" },
+			}),
 
 ab.Switch("Collect Festive Blessing", "convert_festive_gift", false),
 			ab.Switch("Convert Only When In Field", "convert_field", false),
@@ -58554,6 +58559,18 @@ const l = workspace:GetServerTimeNow()
 	const m = i.Whirligig
 
 if (not m or l - m > 180) and (j - k.Position).Magnitude > 9 then
+		-- Keep the configured reserve of Whirligigs. 0 keeps the original behavior.
+		const reserve = ad.convert_whirligig_reserve or 0
+		if reserve > 0 then
+			const cache = af()
+			const eggs = cache and cache.Eggs
+			const count = eggs and (eggs.Whirligig or 0) or 0
+			if count <= reserve then
+				-- Don't use one; the convert task walks to the hive instead.
+				return true
+			end
+		end
+
 		ae.Event.PlayerActivesCommand{
 			Name = "Whirligig",
 		}
