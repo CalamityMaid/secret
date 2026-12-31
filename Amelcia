@@ -53340,23 +53340,51 @@ local x, y =ai("Pop Star", true)
 	end
 
 if f then
-local x, y =l"Balloon Blessing"
-const z = ag.Cache()
-		const A = z and z.HiveBalloon
-		local B = 0
-		if type(A) == "number" then
-			B = A
-		elseif type(A) == "table" then
-			B = tonumber((A ).Pollen or (A ).Value or (A ).Amount) or 0
+		local x = "x0"
+		const y = workspace:FindFirstChild"Balloons"and workspace.Balloons:FindFirstChild"HiveBalloons"
+const z = ah:FindFirstChild"SpawnPos"
+if y and z and (z ).Value then
+			const A = (z ).Value.Position
+			local B = math.huge
+			local C = ""
+			for D, E in y:GetChildren() do
+				const F = if E:IsA"Model"then E:GetPivot().Position elseif E:IsA"BasePart"then E.Position else nil
+				if F then
+					const G = (F - A).Magnitude
+					if G < B and G < 35 then
+						B = G
+						local H = ""
+						for I, J in E:GetDescendants() do
+							if J:IsA"TextLabel"and J.Text ~= "" and string.find(J.Text, "Blessing", 1, true) then
+								const K = string.match(J.Text, "x(%d+)")
+								if K then
+									H = `x{K}`
+								end
+								break
+							end
+						end
+						if H ~= "" then
+							C = H
+						end
+					end
+				end
+			end
+			if C ~= "" then
+				x = C
+			end
 		end
-		if B >= 1e12 then
-			f.Text = string.format("x%d • %.2fT", y, B / 1e12)
-		elseif B >= 1e9 then
-			f.Text = string.format("x%d • %.1fB", y, B / 1e9)
-		elseif B >= 1e6 then
-			f.Text = string.format("x%d • %.0fM", y, B / 1e6)
+
+const A = ag.Cache()
+		const B = A and A.HiveBalloon
+		const C = if type(B) == "table" then (tonumber((B ).Pollen) or 0) else 0
+		if C >= 1e12 then
+			f.Text = string.format("%s • %.2fT", x, C / 1e12)
+		elseif C >= 1e9 then
+			f.Text = string.format("%s • %.1fB", x, C / 1e9)
+		elseif C >= 1e6 then
+			f.Text = string.format("%s • %.0fM", x, C / 1e6)
 		else
-			f.Text = string.format("x%d", y)
+			f.Text = x
 		end
 	end
 end
