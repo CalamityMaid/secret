@@ -58804,6 +58804,11 @@ or ae.GetBuffInfo"Festive Blessing"
 const v = af()
 	const w = v.PlayerActiveTimes
 
+	-- Micro-Converters judge fullness by the real current capacity of wherever
+	-- the character is, not the capacity remembered from a previous field.
+	const micro_capacity = d.CoreStats.Capacity.Value
+	const micro_pct = if micro_capacity > 0 then d.CoreStats.Pollen.Value / micro_capacity * 100 else 0
+
 	-- A queued Honey Wreath gets the bag: don't convert it another way first.
 	const wreath_blocked = wreath_pending()
 
@@ -58824,7 +58829,7 @@ if
 		and ad.convert_allowed_instants
 		and ad.convert_allowed_instants["Micro Converter"]
 		and not ae.GetBuffInfo"Festive Blessing"
-and p >= (if ad.sprout_emergency then 95 else ad.convert_honey_at)
+and micro_pct >= (if ad.sprout_emergency then 95 else ad.convert_honey_at)
 		and ((v.Eggs["Micro-Converter"] or v.Eggs.MicroConverter or 0) > 0)
 		and (not w["Micro-Converter"] or s - w["Micro-Converter"] > 5)
 	then
