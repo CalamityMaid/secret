@@ -53350,10 +53350,33 @@ if v and v > 0 then
 		e.TextColor3 = an
 		e.Text = string.format("★ %d • %.0fs", w, math.max(0, v))
 	else
-local x, y =ai("Pop Star", true)
-		const z = if type(y) == "number" then y else 0
-		e.TextColor3 = if z >= 25 then an else ao
-		e.Text = if z > 0 then string.format("★ %d/30", z) else "★ 0/30"
+		local x = 0
+local y, z =ai("Pop Star", true)
+		if type(z) == "number" and z > 0 then
+			x = z
+		else
+local A, B =ai"Pop Star Counter"
+if type(B) == "number" and B > 0 then
+				x = B
+			else
+				const C = aj"Pop Star"or aj"Pop Star Counter"
+if C and type(C.Combo) == "number" and C.Combo > 0 then
+					x = C.Combo
+				elseif C and C.Obj then
+					for D, E in C.Obj:GetDescendants() do
+						if E:IsA"TextLabel"and E.Text ~= "" then
+							const F = tonumber(string.match(E.Text, "(%d+)"))
+							if F and F > 0 and F <= 30 then
+								x = F
+								break
+							end
+						end
+					end
+				end
+			end
+		end
+		e.TextColor3 = if x >= 25 then an else ao
+		e.Text = if x > 0 then string.format("★ %d/30", x) else "★ 0/30"
 	end
 
 if f then
@@ -53365,23 +53388,28 @@ if y and z and (z ).Value then
 			local B = math.huge
 			local C = ""
 			for D, E in y:GetChildren() do
-				const F = if E:IsA"Model"then E:GetPivot().Position elseif E:IsA"BasePart"then E.Position else nil
+				const F = if E:IsA"BasePart"
+then E
+					elseif E:IsA"Model"then (E.PrimaryPart or E:FindFirstChildWhichIsA("BasePart", true))
+					else E:FindFirstChildWhichIsA("BasePart", true)
 				if F then
-					const G = (F - A).Magnitude
-					if G < B and G < 35 then
-						B = G
-						local H = ""
-						for I, J in E:GetDescendants() do
-							if J:IsA"TextLabel"and J.Text ~= "" and string.find(J.Text, "Blessing", 1, true) then
-								const K = string.match(J.Text, "x(%d+)")
-								if K then
-									H = `x{K}`
+					const G = F.Position.X - A.X
+					const H = F.Position.Z - A.Z
+					const I = math.sqrt(G * G + H * H)
+					if I < B and I < 30 then
+						B = I
+						local J = ""
+						for K, L in E:GetDescendants() do
+							if L:IsA"TextLabel"and L.Text ~= "" and string.find(L.Text, "Blessing", 1, true) then
+								const M = string.match(L.Text, "x(%d+)")
+								if M then
+									J = `x{M}`
 								end
 								break
 							end
 						end
-						if H ~= "" then
-							C = H
+						if J ~= "" then
+							C = J
 						end
 					end
 				end
