@@ -52347,18 +52347,19 @@ const ac = a.h()
 const ad = ac.State
 const ae = a.f()
 const af = a.a()
+const ag = a.d()
 
-const ag = af.LocalPlayer
-const ah = af.HttpService
-const ai = af.UserInputService
+const ah = af.LocalPlayer
+const ai = af.HttpService
+const aj = af.UserInputService
 
-const aj = "147gamer147"
-const ak = "atlas/_alt_cmd.json"
-const b = 1.5
-const c = 15
+const ak = "147gamer147"
+const b = "atlas/_alt_cmd.json"
+const c = 1.5
+const d = 15
 
-const d = { "All", "Bloxfruits652", "xnogi9613" }
-const e= {
+const e = { "All", "Bloxfruits652", "xnogi9613" }
+const f= {
 	{ "Pine Tree", "Pine Tree Forest" },
 	{ "Bamboo", "Bamboo Field" },
 	{ "Blue Flower", "Blue Flower Field" },
@@ -52378,316 +52379,340 @@ const e= {
 	{ "Dandelion", "Dandelion Field" },
 }
 
-const f = Color3.fromRGB
-const g = f(15, 24, 39)
-const h = f(24, 37, 58)
-const i = f(78, 172, 255)
-const j = f(62, 184, 118)
-const k = f(196, 68, 76)
-const l = f(228, 178, 66)
-const m = f(238, 244, 255)
-const n = f(164, 186, 218)
+const g = Color3.fromRGB
+const h = g(15, 24, 39)
+const i = g(24, 37, 58)
+const j = g(78, 172, 255)
+const k = g(62, 184, 118)
+const l = g(196, 68, 76)
+const m = g(228, 178, 66)
+const n = g(238, 244, 255)
+const o = g(164, 186, 218)
 
-local o
 local p
-local q = "All"
-local r
-local s= {}
-local t = ""
+local q
+local r = "All"
+local s
+local t= {}
+local u = ""
+local v = false
+local w = 0
 
-const function u(v, w)
+const function x(y, z)
 	if not writefile then
-		if r then
-			r.Text = "writefile unavailable"
+		if s then
+			s.Text = "writefile unavailable"
 		end
 		return
 	end
-	const x = os.time()
-	v.target = q
-	v.ts = x
-	v.id = `{x}_{math.floor(os.clock() * 1000)}`
-	const y = pcall(function()
-		writefile(ak, ah:JSONEncode(v))
+	const A = os.time()
+	y.target = r
+	y.ts = A
+	y.id = `{A}_{math.floor(os.clock() * 1000)}`
+	const B = pcall(function()
+		writefile(b, ai:JSONEncode(y))
 	end)
-	if r then
-		r.Text = if y then `→ {q}: {w}` else "Write failed"
-		r.TextColor3 = if y then f(120, 236, 180) else k
+	if s then
+		s.Text = if B then `→ {r}: {z}` else "Write failed"
+		s.TextColor3 = if B then g(120, 236, 180) else l
 	end
-end
-
-const function v()
-	for w, x in s do
-		x.BackgroundColor3 = if w == q then i else h
-		x.TextColor3 = if w == q then f(12, 18, 28) else m
-	end
-end
-
-const function w(x, y, z, A, B, C)
-const D = Instance.new"TextButton"
-D.Position = z
-	D.Size = A
-	D.BackgroundColor3 = B
-	D.BorderSizePixel = 0
-	D.AutoButtonColor = true
-	D.Font = Enum.Font.GothamBold
-	D.TextSize = 11
-	D.TextColor3 = m
-	D.Text = y
-	D.Parent = x
-	const E = Instance.new"UICorner"
-E.CornerRadius = UDim.new(0, 6)
-	E.Parent = D
-	D.Activated:Connect(C)
-	return D
-end
-
-const function x()
-	if p then
-		p:Disconnect()
-		p = nil
-	end
-	if o and o.Parent then
-		o:Destroy()
-	end
-	o = nil
-	r = nil
-	table.clear(s)
 end
 
 const function y()
-	x()
-	if not ae.Active or not ad.alt_control_hud then
-		return
+	for z, A in t do
+		A.BackgroundColor3 = if z == r then j else i
+		A.TextColor3 = if z == r then g(12, 18, 28) else n
 	end
-	const z = ag:FindFirstChild"PlayerGui"
-if not z then
-		return
-	end
-	const A = z:FindFirstChild"AltControlHUD"
-if A then
-		A:Destroy()
-	end
-
-const B = Instance.new"ScreenGui"
-B.Name = "AltControlHUD"
-	B.ResetOnSpawn = false
-	B.DisplayOrder = 95
-	B.Parent = z
-
-const C = Instance.new"Frame"
-C.Size = UDim2.fromOffset(252, 422)
-	C.Position = UDim2.new(0, 14, 0.2, 0)
-	C.BackgroundColor3 = g
-	C.BackgroundTransparency = 0.06
-	C.BorderSizePixel = 0
-	C.Active = true
-	C.Draggable = true
-	C.Parent = B
-
-const D = Instance.new"UICorner"
-D.CornerRadius = UDim.new(0, 10)
-	D.Parent = C
-	const E = Instance.new"UIStroke"
-E.Color = f(44, 64, 96)
-	E.Thickness = 1
-	E.Parent = C
-
-const F = Instance.new"TextLabel"
-F.Position = UDim2.fromOffset(10, 6)
-	F.Size = UDim2.new(1, -20, 0, 22)
-	F.BackgroundTransparency = 1
-	F.Font = Enum.Font.GothamBold
-	F.TextSize = 13
-	F.TextXAlignment = Enum.TextXAlignment.Left
-	F.TextColor3 = m
-	F.Text = "ALT CONTROL        [L] Hide"
-	F.Parent = C
-
-const G = 74
-	for H, I in d do
-		const J = if I == "Bloxfruits652" then "Blox" elseif I == "xnogi9613" then "xnogi" else "All"
-		const K = w(
-			C,
-			J,
-			UDim2.fromOffset(10 + (H - 1) * (G + 5), 32),
-			UDim2.fromOffset(G, 26),
-			h,
-			function()
-				q = I
-				v()
-			end
-		)
-		s[I] = K
-	end
-	v()
-
-w(C, "Autofarm ON", UDim2.fromOffset(10, 66), UDim2.fromOffset(113, 26), j, function()
-		u({ action = "autofarm", value = true }, "Autofarm ON")
-	end)
-	w(C, "Autofarm OFF", UDim2.fromOffset(129, 66), UDim2.fromOffset(113, 26), k, function()
-		u({ action = "autofarm", value = false }, "Autofarm OFF")
-	end)
-
-w(C, "Stay Field ON", UDim2.fromOffset(10, 96), UDim2.fromOffset(113, 26), l, function()
-		u({ action = "sprout_emergency", value = true }, "Stay In Field ON")
-	end)
-	w(C, "Stay Field OFF", UDim2.fromOffset(129, 96), UDim2.fromOffset(113, 26), h, function()
-		u({ action = "sprout_emergency", value = false }, "Stay In Field OFF")
-	end)
-
-w(C, "Pause", UDim2.fromOffset(10, 126), UDim2.fromOffset(74, 26), k, function()
-		u({ action = "pause", value = true }, "Paused")
-	end)
-	w(C, "Resume", UDim2.fromOffset(89, 126), UDim2.fromOffset(74, 26), j, function()
-		u({ action = "pause", value = false }, "Resumed")
-	end)
-	w(C, "Follow", UDim2.fromOffset(168, 126), UDim2.fromOffset(74, 26), i, function()
-		u({ action = "follow", value = aj }, `Follow {aj}`)
-	end)
-
-w(C, "Stop Following", UDim2.fromOffset(10, 156), UDim2.fromOffset(232, 24), h, function()
-		u({ action = "follow", value = "" }, "Stop Following")
-	end)
-
-const H = Instance.new"TextLabel"
-H.Position = UDim2.fromOffset(10, 186)
-	H.Size = UDim2.new(1, -20, 0, 18)
-	H.BackgroundTransparency = 1
-	H.Font = Enum.Font.GothamBold
-	H.TextSize = 11
-	H.TextXAlignment = Enum.TextXAlignment.Left
-	H.TextColor3 = n
-	H.Text = "SET FIELD"
-	H.Parent = C
-
-local I = 0
-	local J = 0
-	for K, L in e do
-		const M, N = L[1], L[2]
-		const O = 10 + J * 119
-		const P = 206 + I * 21
-		w(C, M, UDim2.fromOffset(O, P), UDim2.fromOffset(113, 18), h, function()
-			u({ action = "field", value = N }, N)
-		end)
-		J += 1
-		if J >= 2 then
-			J = 0
-			I += 1
-		end
-	end
-
-const K = Instance.new"TextLabel"
-K.Position = UDim2.fromOffset(10, 396)
-	K.Size = UDim2.new(1, -20, 0, 20)
-	K.BackgroundTransparency = 1
-	K.Font = Enum.Font.Gotham
-	K.TextSize = 11
-	K.TextXAlignment = Enum.TextXAlignment.Left
-	K.TextColor3 = n
-	K.Text = "Ready"
-	K.Parent = C
-
-o = B
-	r = K
-
-p = ai.InputBegan:Connect(function(L, M)
-		if
-			M
-			or not o
-			or not o.Parent
-			or L.UserInputType ~= Enum.UserInputType.Keyboard
-			or ai:GetFocusedTextBox()
-		then
-			return
-		end
-		if L.KeyCode == Enum.KeyCode.L then
-			o.Enabled = not o.Enabled
-		end
-	end)
 end
 
-const function z(A)
-	const B = ae.Notify
-	const C = A.action
-	const D = A.value
-
-if C == "field" and type(D) == "string" then
-		ac.Set("field", D)
-		ae.Context.Cancelled = true
-		if B then
-			B("Alt Control", `Field → {D}`)
-		end
-	elseif C == "autofarm" and type(D) == "boolean" then
-		ac.Set("autofarm", D)
-		if B then
-			B("Alt Control", `Autofarm → {if D then "ON" else "OFF"}`)
-		end
-	elseif C == "sprout_emergency" and type(D) == "boolean" then
-		ac.Set("sprout_emergency", D)
-		if B then
-			B("Alt Control", `Stay In Field → {if D then "ON" else "OFF"}`)
-		end
-	elseif C == "pause" and type(D) == "boolean" then
-		ae.Paused = D
-		if D then
-			ae.Context.Cancelled = true
-			ae.Context.Cancelled2 = true
-		end
-		if B then
-			B("Alt Control", if D then "Paused" else "Resumed")
-		end
-	elseif C == "follow" and type(D) == "string" then
-		ac.Set("follow", D)
-		if B then
-			B("Alt Control", if D == "" then "Stopped following" else `Following {D}`)
-		end
-	end
+const function z(A, B, C, D, E, F)
+const G = Instance.new"TextButton"
+G.Position = C
+	G.Size = D
+	G.BackgroundColor3 = E
+	G.BorderSizePixel = 0
+	G.AutoButtonColor = true
+	G.Font = Enum.Font.GothamBold
+	G.TextSize = 11
+	G.TextColor3 = n
+	G.Text = B
+	G.Parent = A
+	const H = Instance.new"UICorner"
+H.CornerRadius = UDim.new(0, 6)
+	H.Parent = G
+	G.Activated:Connect(F)
+	return G
 end
 
 const function A()
-	if ag.Name == aj or not isfile or not readfile then
-		return
+	if q then
+		q:Disconnect()
+		q = nil
 	end
-	if not isfile(ak) then
-		return
+	if p and p.Parent then
+		p:Destroy()
 	end
-	const B, C = pcall(function()
-		return ah:JSONDecode(readfile(ak))
-	end)
-	if not B or type(C) ~= "table" then
-		return
-	end
-	const D = tostring(C.id or "")
-	const E = tonumber(C.ts) or 0
-	if D == "" or D == t or (os.time() - E) > c then
-		return
-	end
-	const F = C.target
-	if F ~= "All" and F ~= ag.Name then
-		return
-	end
-	t = D
-	pcall(z, C)
+	p = nil
+	s = nil
+	table.clear(t)
 end
 
-ac.OnChange("alt_control_hud", function(B)
-	if B then
-		y()
+const function B()
+	A()
+	if not ae.Active or not ad.alt_control_hud then
+		return
+	end
+	const C = ah:FindFirstChild"PlayerGui"
+if not C then
+		return
+	end
+	const D = C:FindFirstChild"AltControlHUD"
+if D then
+		D:Destroy()
+	end
+
+const E = Instance.new"ScreenGui"
+E.Name = "AltControlHUD"
+	E.ResetOnSpawn = false
+	E.DisplayOrder = 95
+	E.Parent = C
+
+const F = Instance.new"Frame"
+F.Size = UDim2.fromOffset(252, 452)
+	F.Position = UDim2.new(0, 14, 0.2, 0)
+	F.BackgroundColor3 = h
+	F.BackgroundTransparency = 0.06
+	F.BorderSizePixel = 0
+	F.Active = true
+	F.Draggable = true
+	F.Parent = E
+
+const G = Instance.new"UICorner"
+G.CornerRadius = UDim.new(0, 10)
+	G.Parent = F
+	const H = Instance.new"UIStroke"
+H.Color = g(44, 64, 96)
+	H.Thickness = 1
+	H.Parent = F
+
+const I = Instance.new"TextLabel"
+I.Position = UDim2.fromOffset(10, 6)
+	I.Size = UDim2.new(1, -20, 0, 22)
+	I.BackgroundTransparency = 1
+	I.Font = Enum.Font.GothamBold
+	I.TextSize = 13
+	I.TextXAlignment = Enum.TextXAlignment.Left
+	I.TextColor3 = n
+	I.Text = "ALT CONTROL        [L] Hide"
+	I.Parent = F
+
+const J = 74
+	for K, L in e do
+		const M = if L == "Bloxfruits652" then "Blox" elseif L == "xnogi9613" then "xnogi" else "All"
+		const N = z(
+			F,
+			M,
+			UDim2.fromOffset(10 + (K - 1) * (J + 5), 32),
+			UDim2.fromOffset(J, 26),
+			i,
+			function()
+				r = L
+				y()
+			end
+		)
+		t[L] = N
+	end
+	y()
+
+z(F, "Autofarm ON", UDim2.fromOffset(10, 66), UDim2.fromOffset(113, 26), k, function()
+		x({ action = "autofarm", value = true }, "Autofarm ON")
+	end)
+	z(F, "Autofarm OFF", UDim2.fromOffset(129, 66), UDim2.fromOffset(113, 26), l, function()
+		x({ action = "autofarm", value = false }, "Autofarm OFF")
+	end)
+
+z(F, "Stay Field ON", UDim2.fromOffset(10, 96), UDim2.fromOffset(113, 26), m, function()
+		x({ action = "sprout_emergency", value = true }, "Stay In Field ON")
+	end)
+	z(F, "Stay Field OFF", UDim2.fromOffset(129, 96), UDim2.fromOffset(113, 26), i, function()
+		x({ action = "sprout_emergency", value = false }, "Stay In Field OFF")
+	end)
+
+z(F, "Pause", UDim2.fromOffset(10, 126), UDim2.fromOffset(74, 26), l, function()
+		x({ action = "pause", value = true }, "Paused")
+	end)
+	z(F, "Resume", UDim2.fromOffset(89, 126), UDim2.fromOffset(74, 26), k, function()
+		x({ action = "pause", value = false }, "Resumed")
+	end)
+	z(F, "Follow", UDim2.fromOffset(168, 126), UDim2.fromOffset(74, 26), j, function()
+		x({ action = "follow", value = ak }, `Follow {ak}`)
+	end)
+
+z(F, "Stop Following", UDim2.fromOffset(10, 156), UDim2.fromOffset(232, 24), i, function()
+		x({ action = "follow", value = "" }, "Stop Following")
+	end)
+
+z(F, "Gumdrops ON", UDim2.fromOffset(10, 186), UDim2.fromOffset(113, 24), k, function()
+		x({ action = "auto_gumdrops", value = true }, "Auto Gumdrops ON")
+	end)
+	z(F, "Gumdrops OFF", UDim2.fromOffset(129, 186), UDim2.fromOffset(113, 24), i, function()
+		x({ action = "auto_gumdrops", value = false }, "Auto Gumdrops OFF")
+	end)
+
+const K = Instance.new"TextLabel"
+K.Position = UDim2.fromOffset(10, 216)
+	K.Size = UDim2.new(1, -20, 0, 18)
+	K.BackgroundTransparency = 1
+	K.Font = Enum.Font.GothamBold
+	K.TextSize = 11
+	K.TextXAlignment = Enum.TextXAlignment.Left
+	K.TextColor3 = o
+	K.Text = "SET FIELD"
+	K.Parent = F
+
+local L = 0
+	local M = 0
+	for N, O in f do
+		const P, Q = O[1], O[2]
+		const R = 10 + M * 119
+		const S = 236 + L * 21
+		z(F, P, UDim2.fromOffset(R, S), UDim2.fromOffset(113, 18), i, function()
+			x({ action = "field", value = Q }, Q)
+		end)
+		M += 1
+		if M >= 2 then
+			M = 0
+			L += 1
+		end
+	end
+
+const N = Instance.new"TextLabel"
+N.Position = UDim2.fromOffset(10, 426)
+	N.Size = UDim2.new(1, -20, 0, 20)
+	N.BackgroundTransparency = 1
+	N.Font = Enum.Font.Gotham
+	N.TextSize = 11
+	N.TextXAlignment = Enum.TextXAlignment.Left
+	N.TextColor3 = o
+	N.Text = "Ready"
+	N.Parent = F
+
+p = E
+	s = N
+
+q = aj.InputBegan:Connect(function(O, P)
+		if
+			P
+			or not p
+			or not p.Parent
+			or O.UserInputType ~= Enum.UserInputType.Keyboard
+			or aj:GetFocusedTextBox()
+		then
+			return
+		end
+		if O.KeyCode == Enum.KeyCode.L then
+			p.Enabled = not p.Enabled
+		end
+	end)
+end
+
+const function C(D)
+	const E = ae.Notify
+	const F = D.action
+	const G = D.value
+
+if F == "field" and type(G) == "string" then
+		ac.Set("field", G)
+		ae.Context.Cancelled = true
+		if E then
+			E("Alt Control", `Field → {G}`)
+		end
+	elseif F == "autofarm" and type(G) == "boolean" then
+		ac.Set("autofarm", G)
+		if E then
+			E("Alt Control", `Autofarm → {if G then "ON" else "OFF"}`)
+		end
+	elseif F == "sprout_emergency" and type(G) == "boolean" then
+		ac.Set("sprout_emergency", G)
+		if E then
+			E("Alt Control", `Stay In Field → {if G then "ON" else "OFF"}`)
+		end
+	elseif F == "pause" and type(G) == "boolean" then
+		ae.Paused = G
+		if G then
+			ae.Context.Cancelled = true
+			ae.Context.Cancelled2 = true
+		end
+		if E then
+			E("Alt Control", if G then "Paused" else "Resumed")
+		end
+	elseif F == "follow" and type(G) == "string" then
+		ac.Set("follow", G)
+		if E then
+			E("Alt Control", if G == "" then "Stopped following" else `Following {G}`)
+		end
+	elseif F == "auto_gumdrops" and type(G) == "boolean" then
+		v = G
+		w = 0
+		if E then
+			E("Alt Control", `Auto Gumdrops → {if G then "ON" else "OFF"}`)
+		end
+	end
+end
+
+const function D()
+	if ah.Name == ak or not isfile or not readfile then
+		return
+	end
+	if not isfile(b) then
+		return
+	end
+	const E, F = pcall(function()
+		return ai:JSONDecode(readfile(b))
+	end)
+	if not E or type(F) ~= "table" then
+		return
+	end
+	const G = tostring(F.id or "")
+	const H = tonumber(F.ts) or 0
+	if G == "" or G == u or (os.time() - H) > d then
+		return
+	end
+	const I = F.target
+	if I ~= "All" and I ~= ah.Name then
+		return
+	end
+	u = G
+	pcall(C, F)
+end
+
+ac.OnChange("alt_control_hud", function(E)
+	if E then
+		B()
 	else
-		x()
+		A()
 	end
 end)
 
 if ad.alt_control_hud then
-	y()
+	B()
 end
 
 ab.Add("alt_remote_loop", function()
 	while ae.Active do
-		pcall(A)
-		task.wait(b)
+		pcall(D)
+		if v and not ae.Paused then
+			const E = os.clock()
+			if (E - w) >= 4 then
+				w = E
+				pcall(function()
+					ag.Event.PlayerActivesCommand{ Name = "Gumdrops" }
+end)
+			end
+		end
+		task.wait(c)
 	end
-	x()
+	A()
 end)
 
 return true
