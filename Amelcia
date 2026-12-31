@@ -51648,52 +51648,137 @@ end)
 return true
 end a.cf=function()local ab=a.cache.cf if not ab then ab={c=aa()}a.cache.cf=ab end return ab.c end end do local function aa()
 const ab = a.E()
-const ac = a.f()
-const ad = a.x().Items
+const ac = a.h()
+const ad = ac.State
+const ae = a.f()
+const af = a.a()
+const ag = a.x().Items
 
-const ae = 30
-const af = 45
+const ah = af.LocalPlayer
+const ai = af.Players
 
-const ag= {}
+const aj = 30
+const ak = 45
+const b = 12E2
 
-const function ah(ai)
-	const aj = workspace:FindFirstChild"Collectibles"
-if not aj then
+const c= {}
+local d
+local e
+
+const function f(g)
+	const h = workspace:FindFirstChild"Collectibles"
+if not h then
 		return
 	end
 
-const ak= {}
+const i= {}
 
-for b, c in aj:GetChildren() do
-		ak[c] = true
-		const d = ag[c]
-		if not d then
-			ag[c] = ai
-		elseif (ai - d) >= af then
-			ag[c] = nil
+for j, k in h:GetChildren() do
+		i[k] = true
+		const l = c[k]
+		if not l then
+			c[k] = g
+		elseif (g - l) >= ak then
+			c[k] = nil
 
-const e = ad.TokensIdMap
-			if e and e[c] then
-				e[c] = nil
+const m = ag.TokensIdMap
+			if m and m[k] then
+				m[k] = nil
 			end
 			pcall(function()
-				c:Destroy()
+				k:Destroy()
 			end)
 		end
 	end
 
-for b in ag do
-		if not ak[b] then
-			ag[b] = nil
+for j in c do
+		if not i[j] then
+			c[j] = nil
+		end
+	end
+end
+
+const function g()
+	for h, i in ai:GetPlayers() do
+		const j = i.Character
+		if not j then
+			continue
+		end
+		for k, l in j:GetDescendants() do
+			if l:IsA"Weld"then
+				const m = l.Part0
+				const n = l.Part1
+				if not m or not n or not m:IsDescendantOf(workspace) or not n:IsDescendantOf(workspace) then
+					pcall(function()
+						l:Destroy()
+					end)
+				end
+			end
+		end
+	end
+end
+
+const function h(i)
+const j = workspace:FindFirstChild"FlowerZones"
+if not j then
+		return false
+	end
+	for k, l in j:GetChildren() do
+		if l:IsA"BasePart"then
+			const m = l.CFrame:PointToObjectSpace(i)
+			if math.abs(m.X) <= l.Size.X * 0.5 and math.abs(m.Z) <= l.Size.Z * 0.5 and math.abs(m.Y) < 40 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+const function i(j)
+	if ad.autofarm then
+		e = nil
+		d = nil
+		return
+	end
+
+const k = ah.Character
+	const l = k and k:FindFirstChild"HumanoidRootPart"
+if not l or not l:IsA"BasePart"then
+		return
+	end
+
+const m = l.Position
+	if h(m) then
+		e = nil
+		d = m
+		return
+	end
+
+if not d or (m - d).Magnitude > 3 then
+		d = m
+		e = j
+		return
+	end
+
+if e and (j - e) >= b then
+		e = nil
+		d = nil
+		ac.Set("autofarm", true)
+		const n = ae.Notify
+		if n then
+			n("Idle Recovery", "Outside field & idle for 20m — re-enabled Autofarm")
 		end
 	end
 end
 
 ab.Add("stale_cleanup_loop", function()
-	while ac.Active do
-		task.wait(ae)
-		if ac.Active then
-			pcall(ah, os.clock())
+	while ae.Active do
+		task.wait(aj)
+		if ae.Active then
+			const j = os.clock()
+			pcall(f, j)
+			pcall(g)
+			pcall(i, j)
 		end
 	end
 end)
