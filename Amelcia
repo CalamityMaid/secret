@@ -40688,15 +40688,30 @@ if not s then
 		o(s:FindFirstChild"Menus", q)
 		o(s:FindFirstChild"MeterHUD", q)
 		o(s:FindFirstChild("AmuletFrame", true), q)
-		for t, u in s:GetChildren() do
-			if u.Name == "TileGrid" then
-				o(u, q)
+
+const t = s:FindFirstChild"Menus"
+const u = t and t:FindFirstChild"Children"
+const v = u and u:FindFirstChild"Eggs"
+const w = v and v:FindFirstChild"Content"
+if w then
+			const x = w:FindFirstChild"InventorySearchBand"
+const y = w:FindFirstChild"InventorySearch"
+if x and x:IsA"GuiObject"then
+				x.Position = UDim2.new(0, 0, 0, 0)
+			end
+			if y and y:IsA"GuiObject"then
+				y.Position = UDim2.new(0, 96, 0, 3)
 			end
 		end
-		for t, u in s:GetDescendants() do
-			if u:IsA"UIScale"and u.Parent and (u.Parent.Name == "MainFrame" or u.Parent.Name == "StickerInbox") then
-				if u.Scale < 1 then
-					u.Scale = 1
+		for x, y in s:GetChildren() do
+			if y.Name == "TileGrid" then
+				o(y, q)
+			end
+		end
+		for x, y in s:GetDescendants() do
+			if y:IsA"UIScale"and y.Parent and (y.Parent.Name == "MainFrame" or y.Parent.Name == "StickerInbox") then
+				if y.Scale < 1 then
+					y.Scale = 1
 				end
 			end
 		end
