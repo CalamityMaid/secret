@@ -49561,7 +49561,6 @@ const x = {
 	OrbExplode = true,
 	PartyPopper = true,
 	PetalShuriken = true,
-	PopStar = true,
 	PorcelainDipperAbility = true,
 	["Precise Shot"] = true,
 	RectPulse = true,
