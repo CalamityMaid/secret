@@ -40686,7 +40686,13 @@ if not s then
 			return
 		end
 		o(s:FindFirstChild"Menus", q)
+		o(s:FindFirstChild"MeterHUD", q)
 		o(s:FindFirstChild("AmuletFrame", true), q)
+		for t, u in s:GetChildren() do
+			if u.Name == "TileGrid" then
+				o(u, q)
+			end
+		end
 		for t, u in s:GetDescendants() do
 			if u:IsA"UIScale"and u.Parent and (u.Parent.Name == "MainFrame" or u.Parent.Name == "StickerInbox") then
 				if u.Scale < 1 then
@@ -53486,19 +53492,19 @@ then G
 					const I = H.Position.X - C.X
 					const J = H.Position.Z - C.Z
 					const K = math.sqrt(I * I + J * J)
-					if K < D and K < 30 then
-						D = K
+					if K < D and K < 40 then
 						local L = ""
 						for M, N in G:GetDescendants() do
-							if N:IsA"TextLabel"and N.Text ~= "" and string.find(N.Text, "Blessing", 1, true) then
-								const O = string.match(N.Text, "x(%d+)")
+							if N:IsA"TextLabel"and N.Text ~= "" then
+								const O = string.match(N.Text, "Blessing%s*x(%d+)") or string.match(N.Text, "x(%d+)")
 								if O then
 									L = `x{O}`
+									break
 								end
-								break
 							end
 						end
 						if L ~= "" then
+							D = K
 							E = L
 						end
 					end
