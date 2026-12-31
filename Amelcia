@@ -49865,126 +49865,179 @@ const k = "rbxassetid://2028574353"
 const l = "rbxassetid://1629547638"
 const m = "rbxassetid://3080740120"
 
-const n = f.Events
-const o = getconnections(n.CollectibleEvent.OnClientEvent)[1].Function
-local p
-const function q(r, s)
-if r == "Spawn" then
-		const t = s
-const u, v, w, x = t.Dur, t.Pos, t.ID, t.Icon
-		const y = t.Rainbow
+local n = 0
+local o = ""
+local p = false
 
-if not u or not v or not w or not x then
-			return p(r, t)
+const function q(r)	if not r or r == "None" then
+		return false
+	end
+	const s = os.clock()
+	if r == o and (s - n) < 3 then
+		return p
+	end
+	n = s
+	o = r
+	local t = 0
+	local u = 0
+	const v = workspace:FindFirstChild"Flowers"
+const w = workspace:FindFirstChild"FlowerZones"and workspace.FlowerZones:FindFirstChild(r)
+	if v and w and w:IsA"BasePart"then
+		const x = w.CFrame
+		const y, z = w.Size.X * 0.5, w.Size.Z * 0.5
+		for A, B in v:GetChildren() do
+			if B:IsA"BasePart"then
+				const C = x:PointToObjectSpace(B.Position)
+				if math.abs(C.X) <= y and math.abs(C.Z) <= z then
+					u += 1
+					if B:FindFirstChildWhichIsA"ParticleEmitter"or string.find(B.Name, "4", 1, true) then
+						t += 1
+					end
+					if u >= 60 then
+						break
+					end
+				end
+			end
+		end
+	end
+	p = u > 0 and (t / u) >= 0.45
+	return p
+end
+
+const r = f.Events
+const s = getconnections(r.CollectibleEvent.OnClientEvent)[1].Function
+local t
+
+const function u(v, w)
+if v == "Spawn" then
+		const x = w
+const y, z, A, B = x.Dur, x.Pos, x.ID, x.Icon
+		const C = x.Rainbow
+
+if not y or not z or not A or not B then
+			return t(v, x)
 		end
 
-const z = ad(v) or "None"
-		const A = b[z]
+const D = ad(z) or "None"
+		const E = b[D]
 
-if A then
-			local B= A.Token
-			local C
-local D= v
+if E then
+			local F= E.Token
+			local G
+local H= z
 
-if x == j or x == k then
-				const E = if x == j then "Honey" else "Treat"
-				const F = ac.token_esp_list
-				if ac.token_esp_prioritize and type(F) == "table" and F[E] == true then
-					B = A.PriorityToken
+if B == j or B == k then
+				const I = if B == j then "Honey" else "Treat"
+				const J = ac.token_esp_list
+				if ac.token_esp_prioritize and type(J) == "table" and J[I] == true then
+					F = E.PriorityToken
 				else
-					B = A.TreatToken
+					F = E.TreatToken
 				end
-			elseif x == l then
-				B = A.TokenLink
-			elseif y then
-				B = A.PriorityToken
-				C = A.Sticker
-			elseif e[x] then
-				B = A.PriorityToken
+			elseif B == l then
+				F = E.TokenLink
+			elseif C then
+				F = E.PriorityToken
+				G = E.Sticker
+			elseif e[B] then
+				F = E.PriorityToken
 			else
-				const E = i[x]
-				local F = d[x]
-				const G = ac.token_esp_list
-				const H = ac.token_esp_prioritize
-					and type(G) == "table"
+				const I = i[B]
+				local J = d[B]
+				const K = ac.token_esp_list
+				const L = ac.token_esp_prioritize
+					and type(K) == "table"
 					and (
-						(F and G[F] == true)
-						or (E and G[E] == true)
+						(J and K[J] == true)
+						or (I and K[I] == true)
 					)
 
-const I = (ah ).RbcAltMode == true
-					and (
-						x == m
-						or (
-							F
-							and (
-								string.find(string.lower(F), "jelly bean", 1, true) ~= nil
-								or string.find(string.lower(F), "jellybean", 1, true) ~= nil
-								or string.find(string.lower(F), "bean", 1, true) ~= nil
-							)
-						)
-					)
+local M = false
+				if (ah ).RbcAltMode == true then
+					const N = if J then string.lower(J) else ""
+					const O = q(D)
 
-if (F and ac.priority_tokens[F]) or H or I then
-					B = A.PriorityToken
-				elseif E then
-					B = A.BuffToken
-					D = { Pos = v, Name = E }
+if string.find(N, "coconut", 1, true) then
+						M = true
+
+elseif
+						B == m
+						or string.find(N, "festive", 1, true)
+						or string.find(N, "balloon", 1, true)
+						or string.find(N, "jelly bean", 1, true)
+						or string.find(N, "jellybean", 1, true)
+						or string.find(N, "bean", 1, true)
+					then
+						M = true
+
+elseif not O and (string.find(N, "fuzz", 1, true) or string.find(N, "fuzzy", 1, true)) then
+						M = true
+
+elseif O and string.find(N, "frog", 1, true) then
+						M = true
+					end
 				end
 
-if g[x] then
-					C = A.ItemToken
+if (J and ac.priority_tokens[J]) or L or M then
+					F = E.PriorityToken
+				elseif I then
+					F = E.BuffToken
+					H = { Pos = z, Name = I }
+				end
+
+if g[B] then
+					G = E.ItemToken
 				end
 			end
 
-B[w] = D
-			if C then
-				C[w] = v
+F[A] = H
+			if G then
+				G[A] = z
 			end
 
-c[w] = {
-				End = os.clock() + u,
-				Bucket1 = B,
-				Bucket2 = C,
+c[A] = {
+				End = os.clock() + y,
+				Bucket1 = F,
+				Bucket2 = G,
 			}
 		end
 
-const B = (ak ).OnTokenSpawn
-		if B then
-			pcall(B, w, v, u, x, y)
+const F = (ak ).OnTokenSpawn
+		if F then
+			pcall(F, A, z, y, B, C)
 		end
 
-if not ac.hide_tokens or ac.hide_honey_tokens and x ~= j then
-			return p(r, t)
+if not ac.hide_tokens or ac.hide_honey_tokens and B ~= j then
+			return t(v, x)
 		end
-	elseif r == "Collect" then
-		const t = s
-const u = t.ID
-		const v = (ak ).OnTokenCollect
-		if v then
-			pcall(v, u)
+	elseif v == "Collect" then
+		const x = w
+const y = x.ID
+		const z = (ak ).OnTokenCollect
+		if z then
+			pcall(z, y)
 		end
-		const w = c[u]
+		const A = c[y]
 
-if w then
-			c[u] = nil
-			w.Bucket1[u] = nil
+if A then
+			c[y] = nil
+			A.Bucket1[y] = nil
 
-const x = w.Bucket2
-			if x then
-				x[u] = nil
+const B = A.Bucket2
+			if B then
+				B[y] = nil
 			end
 		end
 	end
 
-if r ~= "Spawn" then
-		return p(r, s)
+if v ~= "Spawn" then
+		return t(v, w)
 	end
 end
 
-if o then
-	p = hookfunction(o, newcclosure(q))
-	aj[o] = true
+if s then
+	t = hookfunction(s, newcclosure(u))
+	aj[s] = true
 end
 return true
 end a.b3=function()local ab=a.cache.b3 if not ab then ab={c=aa()}a.cache.b3=ab end return ab.c end end do local function aa()
