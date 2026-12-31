@@ -40667,42 +40667,57 @@ const t = j.Cache()
 end
 
 do
-	const function o(p, q)
-		if not p then
-			return
-		end
-		local r = p:FindFirstChildOfClass"UIScale"
-if not r then
-			r = Instance.new"UIScale"
-r.Parent = p
-		end
-		r.Scale = q
-	end
-
-	-- Responsive layout for the native BSS quest panel
-	local quest_scale = nil
-	local quest_full = false
+	-- BSS in-game UI Scale: native width, taller quest panel, active only with custom scaling.
 	local quest_alive = true
+	local quest_active = false
+	local quest_scale = nil
 	local quest_pending = false
 	local quest_pending_full = false
-	const quest_records = setmetatable({}, { __mode = "k" })
+	local quest_generation = 0
+	local quest_writing = false
+
+	local quest_records = setmetatable({}, { __mode = "k" })
+	local quest_snapshots = {}
+	local quest_order = {}
+	local quest_scales = {}
 	const quest_links = {}
-	const quest_text_links = setmetatable({}, { __mode = "k" })
 	local quest_screen_links = {}
 	local quest_panel_links = {}
-	local quest_camera_link = nil
+	local quest_object_links = setmetatable({}, { __mode = "k" })
 	local quest_bound_camera = nil
 	local quest_bound_pg = nil
 	local quest_bound_sg = nil
 	local quest_bound_menus = nil
-	local quest_bound_panel = nil
 	local quest_bound_children = nil
-	local quest_writing = false
+	local quest_bound_panel = nil
+
+	const function quest_snapshot(store, order, obj, property)
+		local props = store[obj]
+		if not props then
+			props = {}
+			store[obj] = props
+			if order then
+				table.insert(order, obj)
+			end
+		end
+		local snap = props[property]
+		if not snap then
+			snap = { original = obj[property], applied = obj[property] }
+			props[property] = snap
+		end
+		return snap
+	end
 
 	const function quest_set(obj, property, value)
+		const snap = quest_snapshot(quest_snapshots, quest_order, obj, property)
+		if obj[property] ~= snap.applied then
+			-- Preserve changes made by the game itself as the new native value.
+			snap.original = obj[property]
+		end
 		if obj[property] ~= value then
 			obj[property] = value
 		end
+		snap.applied = obj[property]
 	end
 
 	const function quest_disconnect(list)
@@ -40712,40 +40727,164 @@ r.Parent = p
 		table.clear(list)
 	end
 
+	const function quest_dim(u, parent)
+		return u.Scale * parent + u.Offset
+	end
+
+	const function quest_restore_layout()
+		quest_writing = true
+		for index = #quest_order, 1, -1 do
+			const obj = quest_order[index]
+			const props = quest_snapshots[obj]
+			if props then
+				const function restore(property)
+					const snap = props[property]
+					if snap and obj[property] == snap.applied then
+						if obj[property] ~= snap.original then
+							obj[property] = snap.original
+						end
+					end
+				end
+				const ok, err = pcall(function()
+					if props.TextScaled and props.TextScaled.original == true then
+						-- Restore the unscaled text size before turning automatic text scaling back on.
+						restore("TextSize")
+						restore("TextScaled")
+					else
+						restore("TextScaled")
+						restore("TextSize")
+					end
+					for property in props do
+						if property ~= "TextScaled" and property ~= "TextSize" then
+							restore(property)
+						end
+					end
+				end)
+				if not ok then
+					warn("Atlas quest UI restore failed: " .. tostring(err))
+				end
+			end
+		end
+		quest_snapshots = {}
+		quest_order = {}
+		quest_records = setmetatable({}, { __mode = "k" })
+		quest_writing = false
+	end
+
 	const function quest_record(obj)
 		local rec = quest_records[obj]
 		if not rec then
 			rec = {
-				size = obj:GetAttribute("AtlasQuestSize") or obj.Size,
-				position = obj:GetAttribute("AtlasQuestPosition") or obj.Position,
+				size = obj.Size,
+				position = obj.Position,
 			}
-			obj:SetAttribute("AtlasQuestSize", rec.size)
-			obj:SetAttribute("AtlasQuestPosition", rec.position)
 			if obj:IsA("TextLabel") or obj:IsA("TextButton") then
-				const scaled = obj:GetAttribute("AtlasQuestTextScaled")
-				rec.text_scaled = if scaled ~= nil then scaled else obj.TextScaled
-				obj:SetAttribute("AtlasQuestTextScaled", rec.text_scaled)
-				local font_size = obj:GetAttribute("AtlasQuestFontSize")
-				if not font_size then
-					font_size = obj.TextSize
-					if rec.text_scaled then
-						font_size = math.clamp(font_size, 10, 14)
-					end
-					obj:SetAttribute("AtlasQuestFontSize", font_size)
+				rec.font_size = obj.TextSize
+				if obj.TextScaled then
+					rec.font_size = math.clamp(rec.font_size, 10, 14)
 				end
-				rec.font_size = font_size
 			end
 			if obj:IsA("ScrollingFrame") then
-				rec.canvas = obj:GetAttribute("AtlasQuestCanvas") or obj.CanvasSize
-				obj:SetAttribute("AtlasQuestCanvas", rec.canvas)
+				rec.canvas = obj.CanvasSize
 			end
 			quest_records[obj] = rec
 		end
 		return rec
 	end
 
-	const function quest_dim(u, parent)
-		return u.Scale * parent + u.Offset
+	-- Recover values saved by the previous version if it was hot-reloaded in the same session.
+	const function quest_migrate_previous()
+		const pg = g:FindFirstChild("PlayerGui")
+		const sg = pg and pg:FindFirstChild("ScreenGui")
+		if not sg then
+			return
+		end
+		for _, obj in sg:GetDescendants() do
+			if obj:GetAttribute("AtlasQuestSize") ~= nil then
+				obj.Size = obj:GetAttribute("AtlasQuestSize")
+				const position = obj:GetAttribute("AtlasQuestPosition")
+				if position ~= nil then
+					obj.Position = position
+				end
+				if obj:IsA("TextLabel") or obj:IsA("TextButton") then
+					const font_size = obj:GetAttribute("AtlasQuestFontSize")
+					if font_size ~= nil then
+						obj.TextSize = font_size
+					end
+					const scaled = obj:GetAttribute("AtlasQuestTextScaled")
+					if scaled ~= nil then
+						obj.TextScaled = scaled
+					end
+				end
+				if obj:IsA("ScrollingFrame") then
+					const canvas = obj:GetAttribute("AtlasQuestCanvas")
+					if canvas ~= nil then
+						obj.CanvasSize = canvas
+					end
+				end
+			end
+			if obj:IsA("UIGridLayout") and obj:GetAttribute("AtlasQuestCell") ~= nil then
+				obj.CellSize = obj:GetAttribute("AtlasQuestCell")
+				const padding = obj:GetAttribute("AtlasQuestGridPadding")
+				if padding ~= nil then
+					obj.CellPadding = padding
+				end
+			end
+			for _, name in {
+				"AtlasQuestSize", "AtlasQuestPosition", "AtlasQuestFontSize",
+				"AtlasQuestTextScaled", "AtlasQuestCanvas", "AtlasQuestCell", "AtlasQuestGridPadding",
+			} do
+				if obj:GetAttribute(name) ~= nil then
+					obj:SetAttribute(name, nil)
+				end
+			end
+		end
+	end
+
+	const function quest_track_scale(us, created)
+		if not quest_scales[us] then
+			quest_scales[us] = {
+				created = created,
+				original = us.Scale,
+			}
+		end
+	end
+
+	const function o(p, q)
+		if not p then
+			return
+		end
+		local r = p:FindFirstChildOfClass"UIScale"
+		if not r then
+			r = Instance.new"UIScale"
+			r.Parent = p
+			quest_track_scale(r, true)
+		else
+			quest_track_scale(r, false)
+		end
+		r.Scale = q
+		quest_scales[r].applied = q
+	end
+
+	const function quest_restore_scales()
+		for us, rec in quest_scales do
+			pcall(function()
+				if rec.removed then
+					if rec.parent and rec.parent.Parent and not rec.parent:FindFirstChildOfClass("UIScale") then
+						rec.clone.Parent = rec.parent
+					else
+						rec.clone:Destroy()
+					end
+				elseif us.Parent and us.Scale == rec.applied then
+					if rec.created then
+						us:Destroy()
+					else
+						us.Scale = rec.original
+					end
+				end
+			end)
+		end
+		quest_scales = {}
 	end
 
 	const function quest_padding(obj, width, height)
@@ -40769,53 +40908,37 @@ r.Parent = p
 		return false
 	end
 
-	const function quest_layout(obj, old_w, old_h, new_w, new_h, fixed)
+	const function quest_layout(obj, old_w, old_h, new_h, fixed, inset)
 		const rec = quest_record(obj)
 		local result_h = new_h
 		const items = {}
 		const list = obj:FindFirstChildOfClass("UIListLayout")
 		const grid = obj:FindFirstChildOfClass("UIGridLayout")
-		local area_w = new_w
+		local child_inset = inset
 
 		if obj:IsA("ScrollingFrame") then
-			-- Reserve space so right-aligned quest text stays clear of the scrollbar.
 			quest_set(obj, "VerticalScrollBarInset", Enum.ScrollBarInset.Always)
 			quest_set(obj, "ScrollingDirection", Enum.ScrollingDirection.Y)
 			const canvas = rec.canvas
-			quest_set(obj, "CanvasSize", UDim2.new(
-				0,
-				0,
-				canvas.Y.Scale,
-				canvas.Y.Offset
-			))
+			quest_set(obj, "CanvasSize", UDim2.new(0, 0, canvas.Y.Scale, canvas.Y.Offset))
 			quest_set(obj, "AutomaticCanvasSize", Enum.AutomaticSize.Y)
-			-- VerticalScrollBarInset reserves the scrollbar width.
-		end
-
-		const ratio = if old_w > 0 then area_w / old_w else 1
-		if grid then
-			local original = quest_records[grid]
-			if not original then
-				original = {
-					cell = grid:GetAttribute("AtlasQuestCell") or grid.CellSize,
-					padding = grid:GetAttribute("AtlasQuestGridPadding") or grid.CellPadding,
-				}
-				grid:SetAttribute("AtlasQuestCell", original.cell)
-				grid:SetAttribute("AtlasQuestGridPadding", original.padding)
-				quest_records[grid] = original
-			end
-			const cell_w = quest_dim(original.cell.X, old_w)
-			const gap_w = quest_dim(original.padding.X, old_w)
-			quest_set(grid, "CellSize", UDim2.new(0, math.max(1, cell_w * ratio), 0, quest_dim(original.cell.Y, old_h)))
-			quest_set(grid, "CellPadding", UDim2.new(0, gap_w * ratio, 0, quest_dim(original.padding.Y, old_h)))
+			child_inset = math.max(inset, obj.ScrollBarThickness)
 		end
 
 		if obj:IsA("TextLabel") or obj:IsA("TextButton") then
+			-- Capture the native size before changing TextScaled.
+			const size_snapshot = quest_snapshot(quest_snapshots, quest_order, obj, "TextSize")
+			if obj.TextSize ~= size_snapshot.applied and not obj.TextScaled then
+				size_snapshot.original = obj.TextSize
+			end
 			quest_set(obj, "TextScaled", false)
-			quest_set(obj, "TextSize", rec.font_size)
+			if obj.TextSize ~= rec.font_size then
+				obj.TextSize = rec.font_size
+			end
+			size_snapshot.applied = obj.TextSize
 			quest_set(obj, "TextWrapped", true)
 			quest_set(obj, "TextTruncate", Enum.TextTruncate.AtEnd)
-			const left, right, top, bottom = quest_padding(obj, new_w, new_h)
+			const left, right, top, bottom = quest_padding(obj, old_w, new_h)
 			local content = obj.ContentText
 			if type(content) ~= "string" then
 				content = obj.Text
@@ -40823,10 +40946,11 @@ r.Parent = p
 			if content ~= "" then
 				const font = if obj.Font ~= Enum.Font.Unknown then obj.Font else Enum.Font.SourceSans
 				const ok, bounds = pcall(function()
-					return e.TextService:GetTextSize(content, rec.font_size, font, Vector2.new(math.max(1, area_w - left - right), 10000))
+					return e.TextService:GetTextSize(content, rec.font_size, font,
+						Vector2.new(math.max(1, old_w - left - right - inset), 10000))
 				end)
 				if ok and bounds then
-						const extra = if obj.LineHeight and obj.LineHeight > 1 then bounds.Y * (obj.LineHeight - 1) else 0
+					const extra = if obj.LineHeight and obj.LineHeight > 1 then bounds.Y * (obj.LineHeight - 1) else 0
 					result_h = math.max(result_h, math.ceil(bounds.Y + extra + top + bottom + 4))
 				end
 			end
@@ -40837,49 +40961,8 @@ r.Parent = p
 				const cr = quest_record(child)
 				const ow = quest_dim(cr.size.X, old_w)
 				const oh = quest_dim(cr.size.Y, old_h)
-				const ox = quest_dim(cr.position.X, old_w)
 				const oy = quest_dim(cr.position.Y, old_h)
-				const anchor = child.AnchorPoint
-				const old_left = ox - anchor.X * ow
-				const old_top = oy - anchor.Y * oh
-				const old_right = old_left + ow
-				local left, width
-
-				const icon = (child:IsA("ImageLabel") or child:IsA("ImageButton"))
-					and ow > 0 and ow < old_w * 0.4 and ow <= math.max(oh, 1) * 1.5
-
-				if icon then
-					width = ow
-					left = if old_left >= old_w * 0.5 then area_w - (old_w - old_right) - ow else old_left
-				elseif old_w > 0 and ow >= old_w * 0.6 and old_right >= old_w * 0.75 then
-					left = old_left
-					width = area_w - left - math.max(0, old_w - old_right)
-				else
-					left = old_left * ratio
-					width = ow * ratio
-				end
-
-				-- Give partial-width text the remaining space when no sibling is to its right.
-				if (child:IsA("TextLabel") or child:IsA("TextButton")) and not list and not grid then
-					local limit = area_w - 4
-					for _, sibling in obj:GetChildren() do
-						if sibling ~= child and sibling:IsA("GuiObject") and sibling.Visible then
-							const sr = quest_record(sibling)
-							const sw = quest_dim(sr.size.X, old_w)
-							const sl = quest_dim(sr.position.X, old_w) - sibling.AnchorPoint.X * sw
-							const sh = quest_dim(sr.size.Y, old_h)
-							const st = quest_dim(sr.position.Y, old_h) - sibling.AnchorPoint.Y * sh
-							if sl >= old_right - 1 and st < old_top + oh and st + sh > old_top then
-								limit = math.min(limit, sl * ratio - 4)
-							end
-						end
-					end
-					if limit > left + width then
-						width = limit - left
-					end
-				end
-
-				width = math.max(0, width)
+				const old_top = oy - child.AnchorPoint.Y * oh
 				const scrolling = quest_has_scroll(child)
 				local child_h = oh
 				if scrolling then
@@ -40888,7 +40971,7 @@ r.Parent = p
 				end
 
 				if ow > 0 or oh > 0 then
-					const grown = quest_layout(child, ow, oh, width, child_h, scrolling)
+					const grown = quest_layout(child, ow, oh, child_h, scrolling, child_inset)
 					table.insert(items, {
 						obj = child,
 						rec = cr,
@@ -40896,8 +40979,6 @@ r.Parent = p
 						old_h = oh,
 						top = old_top,
 						h = grown,
-						left = left,
-						width = width,
 					})
 				end
 			end
@@ -40906,7 +40987,7 @@ r.Parent = p
 		const vertical_list = list and list.FillDirection == Enum.FillDirection.Vertical
 		local content_bottom = 0
 		if vertical_list then
-			const _, _, top, bottom = quest_padding(obj, new_w, new_h)
+			const _, _, top, bottom = quest_padding(obj, old_w, new_h)
 			local count = 0
 			for _, item in items do
 				if item.obj.Visible then
@@ -40956,59 +41037,56 @@ r.Parent = p
 		for _, item in items do
 			const child = item.obj
 			const anchor = child.AnchorPoint
-			-- Progress bars and backgrounds that fill a row grow with that row.
+			const cr = item.rec
 			if not fixed and item.old_h >= old_h - 1 and old_h > 0
 				and not (child:IsA("TextLabel") or child:IsA("TextButton"))
 				and math.abs(item.old_top) <= 1 then
 				item.h = math.max(item.h, result_h)
 			end
-			const x = item.left + anchor.X * item.width
-			local y = item.top + anchor.Y * item.h
-			if list or grid then
-				y = quest_dim(item.rec.position.Y, old_h)
+
+			-- Only vertical geometry changes; retain the native horizontal UDim values.
+			if math.abs(item.h - quest_dim(cr.size.Y, new_h)) > 0.01 then
+				quest_set(child, "Size", UDim2.new(cr.size.X.Scale, cr.size.X.Offset, 0, item.h))
+			else
+				quest_set(child, "Size", cr.size)
 			end
-			quest_set(child, "Size", UDim2.fromOffset(item.width, item.h))
+
 			if not list and not grid then
-				quest_set(child, "Position", UDim2.fromOffset(x, y))
+				const y = item.top + anchor.Y * item.h
+				if math.abs(y - quest_dim(cr.position.Y, new_h)) > 0.01 then
+					quest_set(child, "Position", UDim2.new(cr.position.X.Scale, cr.position.X.Offset, 0, y))
+				else
+					quest_set(child, "Position", cr.position)
+				end
 			end
-			item.rec.applied_size = child.Size
-			item.rec.applied_position = child.Position
 		end
 
-		if fixed and not obj:IsA("ScrollingFrame") then
-			return new_h
-		end
-		if obj:IsA("ScrollingFrame") then
+		if fixed or obj:IsA("ScrollingFrame") then
 			return new_h
 		end
 		return result_h
 	end
 
-	const function quest_expand(obj, old_parent_w, old_parent_h, new_parent_w, new_parent_h)
+	const function quest_expand(obj, old_parent_w, old_parent_h, new_parent_h)
 		const rec = quest_record(obj)
 		const ow = quest_dim(rec.size.X, old_parent_w)
 		const oh = quest_dim(rec.size.Y, old_parent_h)
-		const ox = quest_dim(rec.position.X, old_parent_w)
-		const oy = quest_dim(rec.position.Y, old_parent_h)
-		const left = ox - obj.AnchorPoint.X * ow
-		const top = oy - obj.AnchorPoint.Y * oh
-		const right = math.max(0, old_parent_w - left - ow)
-		const bottom = math.max(0, old_parent_h - top - oh)
-		const width = math.max(1, new_parent_w - left - right)
-		const height = math.max(1, new_parent_h - top - bottom)
-		quest_set(obj, "Size", UDim2.fromOffset(width, height))
-		quest_set(obj, "Position", UDim2.fromOffset(left + obj.AnchorPoint.X * width, top + obj.AnchorPoint.Y * height))
-		rec.applied_size = obj.Size
-		rec.applied_position = obj.Position
-		return ow, oh, width, height
+		const height = math.max(1, oh + new_parent_h - old_parent_h)
+		quest_set(obj, "Size", UDim2.new(
+			rec.size.X.Scale, rec.size.X.Offset,
+			rec.size.Y.Scale, rec.size.Y.Offset + (height - oh)
+		))
+		return ow, oh, height
 	end
 
 	const function quest_viewport(sg)
 		const cam = workspace.CurrentCamera
 		local vp = if cam then cam.ViewportSize else Vector2.new(1280, 720)
 		if sg and sg.AbsoluteSize.X > 0 and sg.AbsoluteSize.Y > 0 then
-			vp = Vector2.new(math.min(vp.X > 0 and vp.X or sg.AbsoluteSize.X, sg.AbsoluteSize.X),
-				math.min(vp.Y > 0 and vp.Y or sg.AbsoluteSize.Y, sg.AbsoluteSize.Y))
+			vp = Vector2.new(
+				math.min(if vp.X > 0 then vp.X else sg.AbsoluteSize.X, sg.AbsoluteSize.X),
+				math.min(if vp.Y > 0 then vp.Y else sg.AbsoluteSize.Y, sg.AbsoluteSize.Y)
+			)
 		end
 		if vp.X <= 0 or vp.Y <= 0 then
 			return Vector2.new(1280, 720)
@@ -41016,36 +41094,18 @@ r.Parent = p
 		return vp
 	end
 
-	const function quest_fit_hud(target, scale, vp)
-		if not target or not target:IsA("GuiObject") then
-			return scale
-		end
-		const existing = target:FindFirstChildOfClass("UIScale")
-		const current = if existing then existing.Scale else 1
-		if current <= 0 then
-			return scale
-		end
-		const width = target.AbsoluteSize.X / current
-		const height = target.AbsoluteSize.Y / current
-		local result = scale
-		if width > 0 then
-			result = math.min(result, math.max(1, vp.X - 8) / width)
-		end
-		if height > 0 then
-			result = math.min(result, math.max(1, vp.Y - 8) / height)
-		end
-		return math.max(0.1, result)
-	end
-
 	const function quest_apply(sg, requested)
+		if not quest_active or not quest_alive then
+			return
+		end
 		const menus = sg:FindFirstChild("Menus")
 		if not menus or not menus:IsA("GuiObject") then
-			return requested
+			return
 		end
 		const children = menus:FindFirstChild("Children")
 		const panel = children and children:FindFirstChild("Quests")
 		if not panel or not panel:IsA("GuiObject") then
-			return requested
+			return
 		end
 
 		const vp = quest_viewport(sg)
@@ -41055,126 +41115,107 @@ r.Parent = p
 		if old_w <= 0 then old_w = 200 end
 		if old_h <= 0 then old_h = 275 end
 
-		-- Menus is already positioned by BSS; derive its available space from its original position.
-		local top = quest_dim(mr.position.Y, vp.Y) - menus.AnchorPoint.Y * old_h * requested
-		local left = quest_dim(mr.position.X, vp.X) - menus.AnchorPoint.X * old_w * requested
-		top = math.max(0, top)
-		left = math.max(0, left)
-
-		const available_w = math.max(1, vp.X - left - 8)
-		const available_h = math.max(1, vp.Y - top - 56)
-		const max_w = math.min(720, available_w, math.max(1, vp.X * 0.6))
-		const min_w = math.min(320, max_w)
-		const rendered_w = math.clamp(vp.X * 0.4, min_w, max_w)
-
-		-- Keep enough logical width for text, even when a saved scale is large.
-		local scale = requested
-		scale = math.min(scale, rendered_w / 250)
-		scale = math.min(scale, available_h / math.min(old_h, 160))
-		scale = math.max(0.1, scale)
-
-		const width = rendered_w / scale
-		const rendered_h = math.min(available_h, math.max(old_h * scale, math.min(vp.Y * 0.5, 640)))
-		const height = rendered_h / scale
+		local top = math.max(0, quest_dim(mr.position.Y, vp.Y) - menus.AnchorPoint.Y * old_h * requested)
+		const actual_top = menus.AbsolutePosition.Y - sg.AbsolutePosition.Y
+		if actual_top > 0 and actual_top < vp.Y then
+			top = actual_top
+		end
+		const available_h = math.max(1, vp.Y - top - 60)
+		const desired_h = math.min(available_h, math.max(old_h * requested, vp.Y * 0.75))
+		const height = math.min(desired_h / requested, math.max(old_h, 650))
 
 		quest_writing = true
 		const ok, err = pcall(function()
-			o(menus, scale)
-			quest_set(menus, "Size", UDim2.fromOffset(width, height))
-			mr.applied_size = menus.Size
-			mr.applied_position = menus.Position
-
-			local cw, ch, nw, nh
+			quest_set(menus, "Size", UDim2.new(
+				mr.size.X.Scale, mr.size.X.Offset,
+				0, height
+			))
+			local cw, ch, nh
 			if children:IsA("GuiObject") then
-				cw, ch, nw, nh = quest_expand(children, old_w, old_h, width, height)
+				cw, ch, nh = quest_expand(children, old_w, old_h, height)
 			else
-				cw, ch, nw, nh = old_w, old_h, width, height
+				cw, ch, nh = old_w, old_h, height
 			end
-			const pw, ph, qw, qh = quest_expand(panel, cw, ch, nw, nh)
-			quest_layout(panel, pw, ph, qw, qh, true)
-
-			-- Widen the menu header without stretching its individual icons.
-			for _, header in menus:GetChildren() do
-				if header ~= children and header:IsA("GuiObject") then
-					const hr = quest_record(header)
-					const hw = quest_dim(hr.size.X, old_w)
-					if hw >= old_w * 0.75 then
-						const hx = quest_dim(hr.position.X, old_w)
-						quest_set(header, "Size", UDim2.new(0, math.max(1, width - math.max(0, old_w - hw)), hr.size.Y.Scale, hr.size.Y.Offset))
-						if header.AnchorPoint.X ~= 0 then
-							quest_set(header, "Position", UDim2.new(0, hx + header.AnchorPoint.X * (width - old_w), hr.position.Y.Scale, hr.position.Y.Offset))
-						end
-					end
-				end
-			end
+			const pw, ph, qh = quest_expand(panel, cw, ch, nh)
+			quest_layout(panel, pw, ph, qh, true, 0)
 		end)
 		quest_writing = false
 		if not ok then
 			warn("Atlas quest UI layout failed: " .. tostring(err))
 		end
-		return scale
 	end
 
-	local quest_apply_all
-
-const function p(q)
-		quest_scale = q
-		quest_full = true
-		const r = g:FindFirstChild"PlayerGui"
-const s = r and r:FindFirstChild"ScreenGui"
-if not s then
+	const hud_positions = {}
+	const function quest_inventory_position(obj, position)
+		if not obj or not obj:IsA("GuiObject") then
 			return
 		end
-		const vp = quest_viewport(s)
-		const menus_scale = quest_apply(s, q)
-		if not (s:FindFirstChild("Menus") and s.Menus:FindFirstChild("Children") and s.Menus.Children:FindFirstChild("Quests")) then
-			o(s:FindFirstChild"Menus", menus_scale)
+		const snap = quest_snapshot(hud_positions, nil, obj, "Position")
+		if obj.Position ~= snap.applied then
+			snap.original = obj.Position
 		end
-		const meter = s:FindFirstChild"MeterHUD"
-		const amulet = s:FindFirstChild("AmuletFrame", true)
-		o(meter, quest_fit_hud(meter, q, vp))
-		const menus = s:FindFirstChild("Menus")
-		local amulet_scale = q
-		if amulet and menus and amulet:IsDescendantOf(menus) and menus_scale > 0 then
-			amulet_scale = q / menus_scale
-		end
-		o(amulet, amulet_scale)
+		obj.Position = position
+		snap.applied = obj.Position
+	end
 
-const t = s:FindFirstChild"Menus"
-const u = t and t:FindFirstChild"Children"
-const v = u and u:FindFirstChild"Eggs"
-const w = v and v:FindFirstChild"Content"
-if w then
-			const x = w:FindFirstChild"InventorySearchBand"
-const y = w:FindFirstChild"InventorySearch"
-if x and x:IsA"GuiObject"then
-				x.Position = UDim2.new(0, 0, 0, 0)
-			end
-			if y and y:IsA"GuiObject"then
-				y.Position = UDim2.new(0, 96, 0, 3)
-			end
+	const function p(q)
+		const r = g:FindFirstChild"PlayerGui"
+		const s = r and r:FindFirstChild"ScreenGui"
+		if not s or not quest_active then
+			return
 		end
-		for x, y in s:GetChildren() do
+		o(s:FindFirstChild"Menus", q)
+		o(s:FindFirstChild"MeterHUD", q)
+		o(s:FindFirstChild("AmuletFrame", true), q)
+		quest_apply(s, q)
+
+		const t = s:FindFirstChild"Menus"
+		const u = t and t:FindFirstChild"Children"
+		const v = u and u:FindFirstChild"Eggs"
+		const w = v and v:FindFirstChild"Content"
+		if w then
+			quest_inventory_position(w:FindFirstChild"InventorySearchBand", UDim2.new(0, 0, 0, 0))
+			quest_inventory_position(w:FindFirstChild"InventorySearch", UDim2.new(0, 96, 0, 3))
+		end
+		for _, y in s:GetChildren() do
 			if y.Name == "TileGrid" and y.Position.Y.Scale < 0.5 then
-			o(y, quest_fit_hud(y, q, vp))
+				o(y, q)
 			elseif y.Name == "TileGrid" and y.Position.Y.Scale >= 0.5 then
-
-const z = y:FindFirstChildOfClass"UIScale"
-if z then
-					z:Destroy()
+				const z = y:FindFirstChildOfClass"UIScale"
+				if z then
+					-- Keep the bottom row unscaled while retaining a restorable copy.
+					const previous = quest_scales[z]
+					if previous and previous.created then
+						quest_scales[z] = nil
+						z:Destroy()
+					else
+						const clone = z:Clone()
+						if clone then
+							if previous then
+								clone.Scale = previous.original
+							end
+							quest_scales[z] = nil
+							quest_scales[clone] = { removed = true, parent = y, clone = clone }
+							z:Destroy()
+						else
+							quest_track_scale(z, false)
+							z.Scale = 1
+							quest_scales[z].applied = 1
+						end
+					end
 				end
 			end
 		end
-		for x, y in s:GetDescendants() do
-			if y:IsA"UIScale"and y.Parent and (y.Parent.Name == "MainFrame" or y.Parent.Name == "StickerInbox") then
+		for _, y in s:GetDescendants() do
+			if y:IsA"UIScale" and y.Parent and (y.Parent.Name == "MainFrame" or y.Parent.Name == "StickerInbox") then
 				if y.Scale < 1 then
+					quest_track_scale(y, false)
 					y.Scale = 1
+					quest_scales[y].applied = 1
 				end
 			end
 		end
 	end
-
-	quest_apply_all = p
 
 	const function quest_current()
 		const pg = g:FindFirstChild("PlayerGui")
@@ -41187,7 +41228,7 @@ if z then
 
 	local quest_refresh
 	const function quest_schedule(full)
-		if not quest_alive or quest_writing then
+		if not quest_alive or not quest_active or quest_writing then
 			return
 		end
 		quest_pending_full = quest_pending_full or full == true
@@ -41195,9 +41236,13 @@ if z then
 			return
 		end
 		quest_pending = true
+		const generation = quest_generation
 		task.defer(function()
+			if generation ~= quest_generation then
+				return
+			end
 			quest_pending = false
-			if not quest_alive then
+			if not quest_alive or not quest_active then
 				return
 			end
 			const run_full = quest_pending_full
@@ -41207,6 +41252,9 @@ if z then
 	end
 
 	const function quest_watch(obj)
+		if quest_object_links[obj] then
+			return
+		end
 		const links = {}
 		if obj:IsA("TextLabel") or obj:IsA("TextButton") then
 			table.insert(links, obj:GetPropertyChangedSignal("Text"):Connect(function()
@@ -41217,73 +41265,62 @@ if z then
 			table.insert(links, obj:GetPropertyChangedSignal("Visible"):Connect(function()
 				quest_schedule(false)
 			end))
-			const function external_change(property, original_key, applied_key, attribute)
-				if quest_writing or not quest_alive then
+			const function external_change(property, original_key)
+				if not quest_active or not quest_alive or quest_writing then
 					return
 				end
-				const rec = quest_records[obj]
-				if rec and rec[applied_key] ~= nil and obj[property] ~= rec[applied_key] then
-					rec[original_key] = obj[property]
-					obj:SetAttribute(attribute, obj[property])
+				const props = quest_snapshots[obj]
+				const snap = props and props[property]
+				if snap and obj[property] ~= snap.applied then
+					snap.original = obj[property]
+					snap.applied = obj[property]
+					const rec = quest_records[obj]
+					if rec then
+						rec[original_key] = obj[property]
+					end
 					quest_schedule(false)
 				end
 			end
 			table.insert(links, obj:GetPropertyChangedSignal("Size"):Connect(function()
-				external_change("Size", "size", "applied_size", "AtlasQuestSize")
+				external_change("Size", "size")
 			end))
 			table.insert(links, obj:GetPropertyChangedSignal("Position"):Connect(function()
-				external_change("Position", "position", "applied_position", "AtlasQuestPosition")
+				external_change("Position", "position")
 			end))
 		end
 		if #links > 0 then
-			if quest_text_links[obj] then
-				quest_disconnect(quest_text_links[obj])
-			end
-			quest_text_links[obj] = links
+			quest_object_links[obj] = links
 		end
-	end
-
-	const function quest_unwatch(obj)
-		if quest_text_links[obj] then
-			quest_disconnect(quest_text_links[obj])
-			quest_text_links[obj] = nil
-		end
-		quest_records[obj] = nil
 	end
 
 	const function quest_clear_panel()
 		quest_disconnect(quest_panel_links)
-		for obj, links in quest_text_links do
+		for obj, links in quest_object_links do
 			quest_disconnect(links)
-			quest_text_links[obj] = nil
+			quest_object_links[obj] = nil
 		end
 	end
 
 	const function quest_bind()
-		const cam = workspace.CurrentCamera
-		if cam ~= quest_bound_camera then
-			if quest_camera_link then
-				quest_camera_link:Disconnect()
-				quest_camera_link = nil
-			end
-			quest_bound_camera = cam
-			if cam then
-				quest_camera_link = cam:GetPropertyChangedSignal("ViewportSize"):Connect(function()
-					quest_schedule(true)
-				end)
-			end
+		if not quest_active or not quest_alive then
+			return
 		end
-
 		const pg, sg, menus, panel = quest_current()
 		const children = menus and menus:FindFirstChild("Children")
-		if pg ~= quest_bound_pg or sg ~= quest_bound_sg or menus ~= quest_bound_menus or children ~= quest_bound_children then
+		const cam = workspace.CurrentCamera
+		if pg ~= quest_bound_pg or sg ~= quest_bound_sg or menus ~= quest_bound_menus
+			or children ~= quest_bound_children or cam ~= quest_bound_camera then
 			quest_disconnect(quest_screen_links)
 			quest_bound_pg, quest_bound_sg, quest_bound_menus = pg, sg, menus
 			quest_bound_children = children
+			quest_bound_camera = cam
 			const function bind(signal)
 				table.insert(quest_screen_links, signal:Connect(function()
 					quest_schedule(true)
 				end))
+			end
+			if cam then
+				bind(cam:GetPropertyChangedSignal("ViewportSize"))
 			end
 			if pg then
 				bind(pg.ChildAdded)
@@ -41305,9 +41342,12 @@ if z then
 
 		if panel ~= quest_bound_panel then
 			quest_clear_panel()
+			if quest_bound_panel ~= nil then
+				quest_restore_layout()
+			end
 			quest_bound_panel = panel
 			if panel then
-				for _, obj in { menus, menus:FindFirstChild("Children"), panel } do
+				for _, obj in { menus, children, panel } do
 					quest_watch(obj)
 				end
 				for _, obj in panel:GetDescendants() do
@@ -41318,88 +41358,155 @@ if z then
 					quest_schedule(false)
 				end))
 				table.insert(quest_panel_links, panel.DescendantRemoving:Connect(function(obj)
-					quest_unwatch(obj)
+					const links = quest_object_links[obj]
+					if links then
+						quest_disconnect(links)
+						quest_object_links[obj] = nil
+					end
+					-- Keep the snapshot so this object is restored even if it is reattached later.
 					quest_schedule(false)
 				end))
 			end
 		end
 	end
 
+	const function quest_disable()
+		if not quest_active then
+			return
+		end
+		quest_active = false
+		quest_scale = nil
+		quest_generation += 1
+		quest_pending = false
+		quest_pending_full = false
+		quest_disconnect(quest_links)
+		quest_disconnect(quest_screen_links)
+		quest_clear_panel()
+		quest_bound_camera = nil
+		quest_bound_pg = nil
+		quest_bound_sg = nil
+		quest_bound_menus = nil
+		quest_bound_children = nil
+		quest_bound_panel = nil
+
+		quest_restore_layout()
+		quest_restore_scales()
+		for obj, props in hud_positions do
+			const snap = props.Position
+			if snap then
+				pcall(function()
+					if obj.Position == snap.applied then
+						obj.Position = snap.original
+					end
+				end)
+			end
+			hud_positions[obj] = nil
+		end
+	end
+
+	local quest_migrated = false
+	const function quest_migrate_once()
+		if quest_migrated then
+			return
+		end
+		const pg = g:FindFirstChild("PlayerGui")
+		if pg and pg:FindFirstChild("ScreenGui") then
+			quest_migrated = true
+			quest_migrate_previous()
+		end
+	end
+
+	quest_refresh = function(full)
+		if not quest_active or not quest_alive then
+			return
+		end
+		quest_migrate_once()
+		quest_bind()
+		const _, sg = quest_current()
+		if full then
+			p(quest_scale)
+		elseif sg then
+			quest_apply(sg, quest_scale)
+		end
+	end
+
+	const function quest_sync()
+		if not quest_alive then
+			return
+		end
+		quest_migrate_once()
+		const state = a.h().State
+		const value = state.bss_ui_scale
+		const enabled = state.bss_ui_scale_enabled ~= false and type(value) == "number" and value == value and math.abs(value - 1) > 0.0001
+		if not enabled then
+			quest_disable()
+			return
+		end
+		const scale = math.clamp(value, 0.5, 2.0)
+		if quest_active and quest_scale == scale then
+			return
+		end
+		if not quest_active then
+			quest_active = true
+			quest_generation += 1
+			table.insert(quest_links, workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
+				quest_schedule(true)
+			end))
+			table.insert(quest_links, g.ChildAdded:Connect(function(child)
+				if child.Name == "PlayerGui" then
+					quest_schedule(true)
+				end
+			end))
+		end
+		quest_scale = scale
+		quest_refresh(true)
+	end
+
 	const quest_bundle = {}
 	local quest_unsubscribe = nil
 	function quest_bundle:Disconnect()
+		quest_disable()
 		quest_alive = false
 		if quest_unsubscribe then
 			quest_unsubscribe()
 			quest_unsubscribe = nil
 		end
-		quest_disconnect(quest_links)
-		quest_disconnect(quest_screen_links)
-		quest_clear_panel()
-		if quest_camera_link then
-			quest_camera_link:Disconnect()
-			quest_camera_link = nil
-		end
-	end
-
-	quest_refresh = function(full)
-		quest_bind()
-		const _, sg = quest_current()
-		const configured = a.h().State.bss_ui_scale
-		if quest_scale == nil and type(configured) == "number" then
-			quest_scale = math.clamp(configured, 0.5, 2.0)
-		end
-		if configured == nil and quest_scale == nil then
-			quest_scale = 1
-		end
-		if type(configured) == "number" and configured ~= 1 then
-			quest_full = true
-		end
-		if full and quest_full and quest_scale ~= nil then
-			quest_apply_all(quest_scale)
-		elseif sg then
-			quest_apply(sg, quest_scale or 1)
-		end
 	end
 
 	c.Add("bss_ui_resize", quest_bundle)
-	table.insert(quest_links, workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
-		quest_schedule(true)
-	end))
-	table.insert(quest_links, g.ChildAdded:Connect(function(child)
-		if child.Name == "PlayerGui" then
-			quest_schedule(true)
+	const unsubscribe_scale = a.h().Subscribe("bss_ui_scale", function()
+		quest_sync()
+	end)
+	const unsubscribe_enabled = a.h().Subscribe("bss_ui_scale_enabled", function()
+		quest_sync()
+	end)
+	quest_unsubscribe = function()
+		unsubscribe_scale()
+		unsubscribe_enabled()
+	end
+
+	b("bss_ui_scale", function(q)
+		if type(q) == "number" or q == nil then
+			quest_sync()
 		end
-	end))
-	quest_unsubscribe = a.h().Subscribe("bss_ui_scale", function(value)
-		if type(value) == "number" then
-			quest_scale = math.clamp(value, 0.5, 2.0)
-			quest_full = true
-			quest_schedule(true)
-		end
+	end)
+
+	b("fix_bss_ui_scale", function()
+		const q = workspace.CurrentCamera
+		const r = if q then q.ViewportSize.Y else 720
+		const s = math.clamp(math.floor((r / 720) * 20 + 0.5) / 20, 0.75, 1.8)
+		a.h().Set("bss_ui_scale", s, true)
+		a.h().Set("bss_ui_scale_enabled", true)
+		quest_sync()
 	end)
 
 	task.defer(function()
 		if quest_alive then
-			quest_refresh(true)
+			quest_sync()
 		end
-	end)
-
-b("bss_ui_scale", function(q)
-		if type(q) == "number" then
-			p(math.clamp(q, 0.5, 2.0))
-		end
-	end)
-
-b("fix_bss_ui_scale", function()
-		const q = workspace.CurrentCamera
-		const r = if q then math.min(q.ViewportSize.Y, q.ViewportSize.X * 720 / 1280) else 720
-		const s = math.clamp(math.floor((r / 720) * 20 + 0.5) / 20, 0.75, 1.8)
-		p(s)
-		const t = a.h()
-t.Set("bss_ui_scale", s, true)
 	end)
 end
+
 
 return true
 end a.aK=function()local ab=a.cache.aK if not ab then ab={c=aa()}a.cache.aK=ab end return ab.c end end do local function aa()
@@ -46961,6 +47068,9 @@ ab.TextBox("Window Title", "window_title", ""),
 		ab.TextBox("Window Background", "window_background", ""),
 		ab.TextBox("Window Scale", "window_scale", nil, { Number = true }),
 		ab.ColorPicker("Configure Color", "color", `#{ac.OriginalColor:ToHex()}`),
+		ab.Switch("Enable BSS UI Scaling", "bss_ui_scale_enabled", true, {
+			Tooltip = "Applies BSS UI Scale and the taller quest panel when the scale is not 1. Turn off to restore the native BSS UI.",
+		}),
 		ab.Slider("BSS UI Scale", "bss_ui_scale", 0.5, 2.0, 1.0, {
 			Step = 0.05,
 			Tooltip = "Scales BSS in-game Menus (Quests/Items) and Amulet popups live",
