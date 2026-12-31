@@ -3382,86 +3382,236 @@ const l= {
 	"Epic+",
 }
 
-const function m(n)
-	if n.Name ~= "Sprout" or not n:IsA"MeshPart"then
+local SP_folder = nil
+local SP_watching = false
+
+const function SP_enabled()
+	return d.sprouts_enabled or d.sprouts_plant
+end
+
+const function SP_allowed(data)
+	const name = data.RarityName
+	if data.Unknown or (name ~= "Basic" and name ~= "Rare" and name ~= "Moon" and name ~= "Gummy" and name ~= "Epic+") then
+		return true
+	end
+	const blacklist = d.sprouts_rarity_bl
+	return not (type(blacklist) == "table" and blacklist[name])
+end
+
+const function m(SP_instance)
+	if not b.Active or not SP_enabled() or not SP_folder or SP_instance.Parent ~= SP_folder then
+		return
+	end
+	if SP_instance.Name ~= "Sprout" or not SP_instance:IsA("BasePart") then
 		return
 	end
 
-const o = n.Position
-	const p = f(o)
-
-if not p then
-		return
+	local SP_pos = SP_instance.Position
+	local SP_field = f(SP_pos)
+	if not SP_field then
+		const root_pos = SP_instance:FindFirstChild("RootPos")
+		if root_pos and root_pos:IsA("Vector3Value") then
+			SP_field = f(root_pos.Value)
+			if SP_field then
+				SP_pos = root_pos.Value
+			end
+		end
 	end
 
-h.sprouts = true
-	const q = k[n.BrickColor.Name] or 5
-
-j[n] = {
-		Rarity = q,
-		RarityName = l[q],
-
-Pos = o,
-		Field = p,
-	}
-
-const r = b.Task1
-	if i.SproutLooting or not r then
-		return
+	const SP_old = j[SP_instance]
+	if not SP_field then
+		if SP_old then
+			SP_field = SP_old.Field
+			SP_pos = SP_old.Pos
+		else
+			-- Retry on the next scan; replication may not have finished.
+			return
+		end
 	end
 
-const s = i.SproutCurrent
-	const t = if s then j[s] else nil
-	const u = g.Priorities.sprouts
+	local SP_rarity = k[SP_instance.BrickColor.Name]
+	local SP_unknown = SP_rarity == nil
+	const SP_color = SP_instance.BrickColor.Name
+	if SP_unknown and (SP_color == "CGA brown" or SP_color == "Electric blue" or SP_color == "Bright green") then
+		SP_unknown = false
+	end
 
-if
-		r.Name ~= "sprouts" and u and u < r.Priority
-		or r.Name == "sprouts" and t and q > t.Rarity
+	const SP_label = SP_instance:GetAttribute("Rarity") or SP_instance:GetAttribute("SproutRarity")
+	if type(SP_label) == "string" then
+		const SP_label_map = {
+			Basic = 1, Common = 1, Rare = 2, Moon = 3, Gummy = 4,
+			Epic = 5, Legendary = 5, Supreme = 5, Festive = 5, Sticker = 5,
+			["Epic+"] = 5,
+		}
+		if SP_label_map[SP_label] then
+			SP_rarity = SP_label_map[SP_label]
+			SP_unknown = false
+		end
+	end
+
+	SP_rarity = SP_rarity or 5
+	const SP_name = l[SP_rarity]
+	h.sprouts = true
+
+	if SP_old
+		and SP_old.Field == SP_field
+		and SP_old.Rarity == SP_rarity
+		and SP_old.Unknown == SP_unknown
 	then
+		return
+	end
+
+	const SP_data = {
+		Rarity = SP_rarity,
+		RarityName = SP_name,
+		Unknown = SP_unknown,
+		Pos = SP_pos,
+		Field = SP_field,
+	}
+	j[SP_instance] = SP_data
+
+	const SP_task = b.Task1
+	if i.SproutLooting or not SP_task then
+		return
+	end
+
+	const SP_current = i.SproutCurrent
+	const SP_current_data = if SP_current then j[SP_current] else nil
+	const SP_priority = g.Priorities.sprouts
+
+	if SP_old and SP_current == SP_instance and SP_old.Field ~= SP_field and SP_task.Name == "sprouts" then
+		i.SproutCurrent = nil
+		c.Cancelled = true
+		return
+	end
+
+	if SP_old and SP_old.Field == SP_field and SP_old.Rarity == SP_rarity then
+		return
+	end
+
+	const SP_eligible = (SP_field == d.field or d.sprouts_enabled and SP_allowed(SP_data))
+		and not (SP_field ~= d.field and type(d.sprouts_fields_bl) == "table" and d.sprouts_fields_bl[SP_field])
+
+	if SP_eligible and (
+		SP_task.Name ~= "sprouts" and SP_priority and SP_priority < SP_task.Priority
+		or SP_task.Name == "sprouts" and SP_current_data and SP_rarity > SP_current_data.Rarity
+	) then
 		i.SproutCurrent = nil
 		c.Cancelled = true
 	end
 end
 
-const function n(o)
-	if o.Name == "Sprout" then
-		j[o] = nil
+const function n(SP_instance)
+	if SP_instance.Name == "Sprout" or j[SP_instance] then
+		if SP_instance.Parent ~= SP_folder or not SP_folder then
+			j[SP_instance] = nil
+		end
 	end
 end
 
-return function()
-	const o = d.sprouts_enabled or d.sprouts_plant
-
-if o and not e.Get"sprouts1"then
-		const p = workspace:FindFirstChild"Sprouts"
-
-if p then
-			e.Add("sprouts1", p.ChildAdded:Connect(m))
-			e.Add("sprouts2", p.ChildRemoved:Connect(n))
-
-for q, r in p:GetChildren() do
-				m(r)
-			end
-		end
-	elseif not o then
-		table.clear(j)
-		h.sprouts = nil
-
-e.Disconnect"sprouts1"
-e.Disconnect"sprouts2"
+const function SP_detach()
+	e.Disconnect("sprouts1")
+	e.Disconnect("sprouts2")
+	SP_folder = nil
 end
 
-i.SproutCurrent = nil
+local SP_sync
+SP_sync = function()
+	if not b.Active then
+		return
+	end
+
+	if not SP_enabled() then
+		if SP_folder or e.Get("sprouts1") or e.Get("sprouts_workspace") or next(j) then
+			table.clear(j)
+			h.sprouts = nil
+			SP_detach()
+			e.Disconnect("sprouts_workspace")
+			i.SproutCurrent = nil
+			i.SproutLooting = nil
+			if b.Task1 and b.Task1.Name == "sprouts" then
+				c.Cancelled = true
+			end
+		end
+		return
+	end
+
+	if not e.Get("sprouts_workspace") or not e.Get("sprouts_workspace").Connected then
+		e.Add("sprouts_workspace", workspace.ChildAdded:Connect(function(child)
+			if child.Name == "Sprouts" and b.Active then
+				SP_sync()
+			end
+		end))
+	end
+
+	const SP_next_folder = workspace:FindFirstChild("Sprouts")
+	const SP_c1 = e.Get("sprouts1")
+	const SP_c2 = e.Get("sprouts2")
+	if SP_folder ~= SP_next_folder or SP_next_folder and (not SP_c1 or not SP_c1.Connected or not SP_c2 or not SP_c2.Connected) then
+		SP_detach()
+		if SP_next_folder then
+			SP_folder = SP_next_folder
+			e.Add("sprouts1", SP_next_folder.ChildAdded:Connect(m))
+			e.Add("sprouts2", SP_next_folder.ChildRemoved:Connect(n))
+		end
+	end
+
+	for SP_instance in j do
+		if not SP_folder or SP_instance.Parent ~= SP_folder then
+			j[SP_instance] = nil
+		end
+	end
+
+	if SP_folder then
+		for _, SP_instance in SP_folder:GetChildren() do
+			m(SP_instance)
+		end
+	end
+
+	if next(j) or h.sprouts and not d.sprouts_plant then
+		h.sprouts = if next(j) then true else nil
+	end
+end
+
+const function SP_start()
+	if SP_watching then
+		return
+	end
+	SP_watching = true
+	task.spawn(function()
+		local warned = false
+		while b.Active do
+			task.wait(3)
+			if not b.Active then
+				break
+			end
+			const ok, err = pcall(SP_sync)
+			if not ok and not warned then
+				warned = true
+				warn("Atlas sprout scan failed: " .. tostring(err))
+			end
+		end
+		SP_watching = false
+	end)
+end
+
+SP_start()
+
+return function()
+	SP_start()
+	SP_sync()
+
+	i.SproutCurrent = nil
 	i.SproutLooting = nil
 
-if d.sprouts_plant then
+	if d.sprouts_plant then
 		h.sprouts = true
 	end
 
-const p = b.Task1
-	g.Cancel("sprouts", h.sprouts, p, "Cancelled")
+	const SP_task = b.Task1
+	g.Cancel("sprouts", h.sprouts, SP_task, "Cancelled")
 
-if not o and p and p.Name == "sprouts" then
+	if not SP_enabled() and SP_task and SP_task.Name == "sprouts" then
 		c.Cancelled = true
 	end
 end
@@ -51059,6 +51209,9 @@ a.b1()
 a.b2()
 a.b3()
 
+-- Initialize sprout tracking for both fresh starts and silent hot reloads.
+a.Q()()
+
 const ah = a.L()
 ah()
 
@@ -55583,7 +55736,7 @@ for t, u in ah do
 if
 			(
 				v == ad.field
-				or ad.sprouts_enabled and not ad.sprouts_rarity_bl[u.RarityName]
+				or (ad.sprouts_enabled and (u.Unknown or (u.RarityName ~= "Basic" and u.RarityName ~= "Rare" and u.RarityName ~= "Moon" and u.RarityName ~= "Gummy" and u.RarityName ~= "Epic+") or type(ad.sprouts_rarity_bl) ~= "table" or not ad.sprouts_rarity_bl[u.RarityName]))
 			)
 			and not (
 				v ~= ad.field and ad.sprouts_fields_bl[v]
