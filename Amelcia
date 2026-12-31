@@ -53103,29 +53103,30 @@ local b
 local c
 local d
 local e
-local f= {}
+local f
+local g= {}
 
-const function g(h)
-	const i = f[h]
-	if i then
-		f[h] = nil
-		if i.bb and i.bb.Parent then
-			i.bb:Destroy()
+const function h(i)
+	const j = g[i]
+	if j then
+		g[i] = nil
+		if j.bb and j.bb.Parent then
+			j.bb:Destroy()
 		end
-		if i.hl and i.hl.Parent then
-			i.hl:Destroy()
+		if j.hl and j.hl.Parent then
+			j.hl:Destroy()
 		end
-	end
-end
-
-const function h()
-	for i in f do
-		g(i)
 	end
 end
 
 const function i()
-	h()
+	for j in g do
+		h(j)
+	end
+end
+
+const function j()
+	i()
 	if b and b.Parent then
 		b:Destroy()
 	end
@@ -53133,177 +53134,193 @@ const function i()
 	c = nil
 	d = nil
 	e = nil
+	f = nil
 end
 
-const function j()
-	i()
+const function k()
+	j()
 	if not ae.Active or not ad.blessing_boost_hud then
 		return
 	end
-	const k = ah:FindFirstChild"PlayerGui"
-if not k then
+	const l = ah:FindFirstChild"PlayerGui"
+if not l then
 		return
 	end
-	const l = k:FindFirstChild"BlessingBoostHUD"
-if l then
-		l:Destroy()
+	const m = l:FindFirstChild"BlessingBoostHUD"
+if m then
+		m:Destroy()
 	end
 
-const m = Instance.new"ScreenGui"
-m.Name = "BlessingBoostHUD"
-	m.IgnoreGuiInset = true
-	m.ResetOnSpawn = false
-	m.DisplayOrder = 150
-	m.Parent = k
+const n = Instance.new"ScreenGui"
+n.Name = "BlessingBoostHUD"
+	n.IgnoreGuiInset = true
+	n.ResetOnSpawn = false
+	n.DisplayOrder = 150
+	n.Parent = l
 
-const n = Instance.new"Frame"
-n.Name = "BuffBorder"
-	n.Size = UDim2.fromScale(1, 1)
-	n.BackgroundTransparency = 1
-	n.BorderSizePixel = 0
-	n.Active = false
-	n.Visible = false
-	n.Parent = m
-
-const o = Instance.new"UIStroke"
-o.Thickness = 8
-	o.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	o.Color = al
-	o.Transparency = 0.25
+const o = Instance.new"Frame"
+o.Name = "BuffBorder"
+	o.Size = UDim2.fromScale(1, 1)
+	o.BackgroundTransparency = 1
+	o.BorderSizePixel = 0
+	o.Active = false
+	o.Visible = false
 	o.Parent = n
 
-const p = Instance.new"TextLabel"
-p.Name = "PopStarCursor"
-	p.Position = UDim2.new(0.5, 22, 0.5, -12)
-	p.Size = UDim2.fromOffset(150, 24)
-	p.BackgroundTransparency = 1
-	p.Font = Enum.Font.GothamBold
-	p.TextSize = 15
-	p.TextXAlignment = Enum.TextXAlignment.Left
-	p.TextColor3 = ao
-	p.TextStrokeTransparency = 0.2
-	p.Text = ""
-	p.Parent = m
+const p = Instance.new"UIStroke"
+p.Thickness = 8
+	p.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	p.Color = al
+	p.Transparency = 0.25
+	p.Parent = o
 
-b = m
-	d = n
-	c = o
-	e = p
+const q = Instance.new"TextLabel"
+q.Name = "PopStarCursor"
+	q.Position = UDim2.new(0.5, 22, 0.5, -12)
+	q.Size = UDim2.fromOffset(150, 24)
+	q.BackgroundTransparency = 1
+	q.Font = Enum.Font.GothamBold
+	q.TextSize = 15
+	q.TextXAlignment = Enum.TextXAlignment.Left
+	q.TextColor3 = ao
+	q.TextStrokeTransparency = 0.2
+	q.Text = ""
+	q.Parent = n
+
+b = n
+	d = o
+	c = p
+	e = q
+
+const r = Instance.new"TextLabel"
+r.Name = "HiveBlessingLabel"
+	r.AnchorPoint = Vector2.new(1, 0)
+	r.Position = UDim2.new(1, -56, 0, 10)
+	r.Size = UDim2.fromOffset(180, 32)
+	r.BackgroundTransparency = 1
+	r.Font = Enum.Font.GothamBold
+	r.TextSize = 22
+	r.TextXAlignment = Enum.TextXAlignment.Right
+	r.TextColor3 = am
+	r.TextStrokeTransparency = 0.2
+	r.Text = ""
+	r.Parent = n
+	f = r
 end
 
-const function k(l)
-const m = aj(l)
-	if not m then
+const function l(m)
+const n = aj(m)
+	if not n then
 		return nil, 0
 	end
-	const n = if type(m.Combo) == "number" then m.Combo else 0
-	if not m.TimerDur or not m.TimerStart then
-		return nil, n
+	const o = if type(n.Combo) == "number" then n.Combo else 0
+	if not n.TimerDur or not n.TimerStart then
+		return nil, o
 	end
-	return m.TimerDur - (workspace:GetServerTimeNow() - m.TimerStart), n
+	return n.TimerDur - (workspace:GetServerTimeNow() - n.TimerStart), o
 end
 
-const function l(m, n, o, p)
-	const q = if m:IsA"BasePart"
-then m
-		elseif m:IsA"Model"then (m.PrimaryPart or m:FindFirstChildWhichIsA"BasePart")
+const function m(n, o, p, q)
+	const r = if n:IsA"BasePart"
+then n
+		elseif n:IsA"Model"then (n.PrimaryPart or n:FindFirstChildWhichIsA"BasePart")
 		else nil
-	if not q then
+	if not r then
 		return
 	end
-	p[m] = true
-	if f[m] and f[m].bb.Parent then
+	q[n] = true
+	if g[n] and g[n].bb.Parent then
 		return
 	end
 
-const r = Instance.new"BillboardGui"
-r.Name = "BB_ESP"
-	r.Adornee = q
-	r.Size = UDim2.fromOffset(92, 22)
-	r.StudsOffset = Vector3.new(0, 3.5, 0)
-	r.AlwaysOnTop = true
-	r.LightInfluence = 0
-	r.Parent = q
-
-const s = Instance.new"TextLabel"
-s.Size = UDim2.fromScale(1, 1)
-	s.BackgroundTransparency = 1
-	s.Font = Enum.Font.GothamBold
-	s.TextSize = 11
-	s.TextColor3 = o
-	s.TextStrokeTransparency = 0.25
-	s.Text = n
+const s = Instance.new"BillboardGui"
+s.Name = "BB_ESP"
+	s.Adornee = r
+	s.Size = UDim2.fromOffset(92, 22)
+	s.StudsOffset = Vector3.new(0, 3.5, 0)
+	s.AlwaysOnTop = true
+	s.LightInfluence = 0
 	s.Parent = r
 
-const t = Instance.new"Highlight"
-t.Name = "BB_HL"
-	t.Adornee = m
-	t.FillColor = o
-	t.FillTransparency = 0.65
-	t.OutlineColor = o
-	t.OutlineTransparency = 0
-	t.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-	t.Parent = m
+const t = Instance.new"TextLabel"
+t.Size = UDim2.fromScale(1, 1)
+	t.BackgroundTransparency = 1
+	t.Font = Enum.Font.GothamBold
+	t.TextSize = 11
+	t.TextColor3 = p
+	t.TextStrokeTransparency = 0.25
+	t.Text = o
+	t.Parent = s
 
-f[m] = { bb = r, hl = t }
-end
+const u = Instance.new"Highlight"
+u.Name = "BB_HL"
+	u.Adornee = n
+	u.FillColor = p
+	u.FillTransparency = 0.65
+	u.OutlineColor = p
+	u.OutlineTransparency = 0
+	u.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	u.Parent = n
 
-const function m()
-	const n= {}
-
-const o = workspace:FindFirstChild"Balloons"
-const p = o and o:FindFirstChild"FieldBalloons"
-if p then
-		for q, r in p:GetChildren() do
-			if r:IsA"Model"or r:IsA"BasePart"then
-				const s = r:FindFirstChild"BalloonBody"or r
-				const t = (s:IsA"BasePart"and s.BrickColor.Name == "Gold")
-					or string.find(string.lower(r.Name), "gold", 1, true) ~= nil
-				l(r, if t then "GOLD BALLOON" else "BALLOON", if t then an else ao, n)
-			end
-		end
-	end
-
-const q = workspace:FindFirstChild"Frogs"
-if q then
-		for r, s in q:GetChildren() do
-			if s:IsA"Model"or s:IsA"BasePart"then
-				l(s, "FROG", ap, n)
-			end
-		end
-	end
-	const r = workspace:FindFirstChild"Particles"
-if r then
-		for s, t in r:GetChildren() do
-			if string.find(string.lower(t.Name), "frog", 1, true) then
-				l(t, "FROG", ap, n)
-			end
-		end
-	end
-
-for s in f do
-		if not n[s] then
-			g(s)
-		end
-	end
+g[n] = { bb = s, hl = u }
 end
 
 const function n()
+	const o= {}
+
+const p = workspace:FindFirstChild"Balloons"
+const q = p and p:FindFirstChild"FieldBalloons"
+if q then
+		for r, s in q:GetChildren() do
+			if s:IsA"Model"or s:IsA"BasePart"then
+				const t = s:FindFirstChild"BalloonBody"or s
+				const u = (t:IsA"BasePart"and t.BrickColor.Name == "Gold")
+					or string.find(string.lower(s.Name), "gold", 1, true) ~= nil
+				m(s, if u then "GOLD BALLOON" else "BALLOON", if u then an else ao, o)
+			end
+		end
+	end
+
+const r = workspace:FindFirstChild"Frogs"
+if r then
+		for s, t in r:GetChildren() do
+			if t:IsA"Model"or t:IsA"BasePart"then
+				m(t, "FROG", ap, o)
+			end
+		end
+	end
+	const s = workspace:FindFirstChild"Particles"
+if s then
+		for t, u in s:GetChildren() do
+			if string.find(string.lower(u.Name), "frog", 1, true) then
+				m(u, "FROG", ap, o)
+			end
+		end
+	end
+
+for t in g do
+		if not o[t] then
+			h(t)
+		end
+	end
+end
+
+const function o()
 	if not d or not c or not e then
 		return
 	end
 
-const o = k"Blue Boost"
-const p, q = k"Haste"
-const r = (o == nil) or (o <= 5)
-	const s = if q < 6 then 10 else 6
-	const t = (p ~= nil and p <= s) or (p == nil)
+const p = l"Blue Boost"
+const q, r = l"Haste"
+const s = (p == nil) or (p <= 5)
+	const t = if r < 6 then 10 else 6
+	const u = (q ~= nil and q <= t) or (q == nil)
 
-if r then
+if s then
 		d.Visible = true
 		c.Color = al
 		c.Transparency = if (os.clock() * 4) % 2 < 1 then 0.15 else 0.45
-	elseif t then
+	elseif u then
 		d.Visible = true
 		c.Color = am
 		c.Transparency = if (os.clock() * 4) % 2 < 1 then 0.15 else 0.45
@@ -53311,47 +53328,68 @@ if r then
 		d.Visible = false
 	end
 
-const u, v = k"Pop Star Aura"
-if u and u > 0 then
+const v, w = l"Pop Star Aura"
+if v and v > 0 then
 		e.TextColor3 = an
-		e.Text = string.format("★ %d • %.0fs", v, math.max(0, u))
+		e.Text = string.format("★ %d • %.0fs", w, math.max(0, v))
 	else
-local w, x =ai("Pop Star", true)
-		const y = if type(x) == "number" then x else 0
-		e.TextColor3 = if y >= 25 then an else ao
-		e.Text = if y > 0 then string.format("★ %d/30", y) else "★ 0/30"
+local x, y =ai("Pop Star", true)
+		const z = if type(y) == "number" then y else 0
+		e.TextColor3 = if z >= 25 then an else ao
+		e.Text = if z > 0 then string.format("★ %d/30", z) else "★ 0/30"
+	end
+
+if f then
+local x, y =l"Balloon Blessing"
+const z = ag.Cache()
+		const A = z and z.HiveBalloon
+		local B = 0
+		if type(A) == "number" then
+			B = A
+		elseif type(A) == "table" then
+			B = tonumber((A ).Pollen or (A ).Value or (A ).Amount) or 0
+		end
+		if B >= 1e12 then
+			f.Text = string.format("x%d • %.2fT", y, B / 1e12)
+		elseif B >= 1e9 then
+			f.Text = string.format("x%d • %.1fB", y, B / 1e9)
+		elseif B >= 1e6 then
+			f.Text = string.format("x%d • %.0fM", y, B / 1e6)
+		else
+			f.Text = string.format("x%d", y)
+		end
 	end
 end
 
-ac.OnChange("blessing_boost_hud", function(o)
-	if o then
-		j()
+ac.OnChange("blessing_boost_hud", function(p)
+	if p then
+		k()
 	else
-		i()
+		j()
 	end
 end)
 
 if ad.blessing_boost_hud then
-	j()
+	k()
 end
 
 ab.Add("blessing_boost_loop", function()
-	local o = 0
+	local p = 0
 	while ae.Active do
 		if ad.blessing_boost_hud then
 			if not b or not b.Parent then
-				j()
+				k()
 			end
-			pcall(n)
-			const p = os.clock()
-			if (p - o) >= 0.35 then
-				o = p
-				pcall(m)
+			pcall(o)
+			const q = os.clock()
+			if (q - p) >= 0.35 then
+				p = q
+				pcall(n)
 			end
 		end
 		task.wait(0.15)
 	end
-	i()
+	j()
 end)
 
 return true
