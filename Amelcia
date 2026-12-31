@@ -40665,6 +40665,53 @@ const t = j.Cache()
 		end
 	end)
 end
+
+do
+	const function o(p, q)
+		if not p then
+			return
+		end
+		local r = p:FindFirstChildOfClass"UIScale"
+if not r then
+			r = Instance.new"UIScale"
+r.Parent = p
+		end
+		r.Scale = q
+	end
+
+const function p(q)
+		const r = g:FindFirstChild"PlayerGui"
+const s = r and r:FindFirstChild"ScreenGui"
+if not s then
+			return
+		end
+		o(s:FindFirstChild"Menus", q)
+		o(s:FindFirstChild("AmuletFrame", true), q)
+		for t, u in s:GetDescendants() do
+			if u:IsA"UIScale"and u.Parent and (u.Parent.Name == "MainFrame" or u.Parent.Name == "StickerInbox") then
+				if u.Scale < 1 then
+					u.Scale = 1
+				end
+			end
+		end
+	end
+
+b("bss_ui_scale", function(q)
+		if type(q) == "number" then
+			p(math.clamp(q, 0.5, 2.0))
+		end
+	end)
+
+b("fix_bss_ui_scale", function()
+		const q = workspace.CurrentCamera
+		const r = if q then q.ViewportSize.Y else 720
+		const s = math.clamp(math.floor((r / 720) * 20 + 0.5) / 20, 0.75, 1.8)
+		p(s)
+		const t = a.h()
+t.Set("bss_ui_scale", s, true)
+	end)
+end
+
 return true
 end a.aK=function()local ab=a.cache.aK if not ab then ab={c=aa()}a.cache.aK=ab end return ab.c end end do local function aa()
 const ab = a.f()
@@ -46222,6 +46269,11 @@ ab.TextBox("Window Title", "window_title", ""),
 		ab.TextBox("Window Background", "window_background", ""),
 		ab.TextBox("Window Scale", "window_scale", nil, { Number = true }),
 		ab.ColorPicker("Configure Color", "color", `#{ac.OriginalColor:ToHex()}`),
+		ab.Slider("BSS UI Scale", "bss_ui_scale", 0.5, 2.0, 1.0, {
+			Step = 0.05,
+			Tooltip = "Scales BSS in-game Menus (Quests/Items) and Amulet popups live",
+		}),
+		ab.Button("Fix Tiny BSS UI", "fix_bss_ui_scale"),
 	}, { Enabled_D = true }),
 
 ab.Folder("Anti Lag", {
