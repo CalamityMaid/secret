@@ -50871,6 +50871,46 @@ for i, j in a.a()
 	end
 end
 
+-- Stockings fix: beequip and sticker drops are item loot too. Their icons are not
+-- EggTypes decals, so without this they never reach the ItemToken bucket and
+-- loot-only collection (stockings, planters, sprouts, puffshrooms) skips them.
+const stocking_extra_items = {}
+const function atlas_add_loot_icon(tex)
+	if type(tex) ~= "string" or tex == "" then
+		return
+	end
+	g[tex] = true
+	const id = string.match(tex, "%d+")
+	if id then
+		g["rbxassetid://" .. id] = true
+		g["http://www.roblox.com/asset/?id=" .. id] = true
+	end
+end
+atlas_add_loot_icon("rbxassetid://2594434716")
+pcall(function()
+	const beequips = a.a().ReplicatedStorage:FindFirstChild("Beequips")
+	const types = beequips and beequips:FindFirstChild("BeequipTypes")
+	const icons = types and types:FindFirstChild("Icons")
+	if icons then
+		for _, decal in icons:GetChildren() do
+			if decal:IsA("Decal") then
+				atlas_add_loot_icon(decal.Texture)
+			end
+		end
+	end
+end)
+pcall(function()
+	const stickers = require(a.a().ReplicatedStorage.Stickers.StickerTypes)
+	const list = type(stickers) == "table" and stickers.Types or nil
+	if type(list) == "table" then
+		for _, info in list do
+			if type(info) == "table" then
+				atlas_add_loot_icon(info.Image)
+			end
+		end
+	end
+end)
+
 const i= {
 	["rbxassetid://1629649299"] = "Focus",
 	["rbxassetid://1472256444"] = "Baby Love",
@@ -50976,6 +51016,9 @@ if B == j or B == k then
 			elseif C then
 				F = E.PriorityToken
 				G = E.Sticker
+				-- Stockings fix: stickers are also loot for loot-only collection.
+				E.ItemToken[A] = z
+				stocking_extra_items[A] = E.ItemToken
 			elseif e[B] then
 				F = E.PriorityToken
 			else
@@ -51059,6 +51102,12 @@ end
 			pcall(z, y)
 		end
 		const A = c[y]
+
+		const extra_items = stocking_extra_items[y]
+		if extra_items then
+			stocking_extra_items[y] = nil
+			extra_items[y] = nil
+		end
 
 if A then
 			c[y] = nil
@@ -57019,6 +57068,219 @@ const m, n = ag.Button("Toys", true, am, j)
 	return if m and n ~= "Red" then 0 else 30
 end
 
+-- Stockings fix: pick up every drop that appeared after the stockings were used,
+-- whatever its icon or class (covers beequip drops that are not normal tokens).
+local stockings_before: { [Instance]: boolean }? = nil
+const STOCKINGS_RADIUS = 40
+const STOCKINGS_MAX_WINDOW = 15
+const STOCKINGS_SETTLE = 0.6
+const STOCKINGS_EMPTY_GRACE = 1.5
+
+const function stockings_platform(): Instance?
+	const toys = workspace:FindFirstChild("Toys")
+	const st = toys and toys:FindFirstChild("Stockings")
+	return st and st:FindFirstChild("Platform") or nil
+end
+
+const function stockings_points(fallback: Vector3?): { Vector3 }
+	const pts = {}
+	const plat = stockings_platform()
+	if plat then
+		for idx = 1, 3 do
+			const att = plat:FindFirstChild("RewardPos" .. idx)
+			if att and att:IsA("Attachment") then
+				table.insert(pts, att.WorldPosition)
+			end
+		end
+		if #pts == 0 and plat:IsA("BasePart") then
+			table.insert(pts, plat.Position)
+		end
+	end
+	if #pts == 0 and fallback then
+		table.insert(pts, fallback)
+	end
+	return pts
+end
+
+const function stockings_pos(inst: Instance): Vector3?
+	if inst:IsA("BasePart") then
+		return inst.Position
+	elseif inst:IsA("Model") then
+		const ok, pivot = pcall(inst.GetPivot, inst)
+		if ok and pivot then
+			return pivot.Position
+		end
+	elseif inst:IsA("Attachment") then
+		return inst.WorldPosition
+	end
+	const part = inst:FindFirstChildWhichIsA("BasePart", true)
+	return if part then part.Position else nil
+end
+
+const function stockings_near(pos: Vector3, pts: { Vector3 }): boolean
+	for _, p in pts do
+		const dx, dz = pos.X - p.X, pos.Z - p.Z
+		if dx * dx + dz * dz <= STOCKINGS_RADIUS * STOCKINGS_RADIUS and math.abs(pos.Y - p.Y) <= 25 then
+			return true
+		end
+	end
+	return false
+end
+
+const function stockings_snapshot(fallback: Vector3?): { [Instance]: boolean }
+	const seen: { [Instance]: boolean } = {}
+	const col = workspace:FindFirstChild("Collectibles")
+	if col then
+		for _, c in col:GetChildren() do
+			seen[c] = true
+		end
+	end
+	const pts = stockings_points(fallback)
+	for _, c in workspace:GetChildren() do
+		if (c:IsA("Model") or c:IsA("BasePart")) and not seen[c] then
+			const p = stockings_pos(c)
+			if p and stockings_near(p, pts) then
+				seen[c] = true
+			end
+		end
+	end
+	return seen
+end
+
+const stockings_ignore_names: { [string]: boolean } = {
+	Camera = true,
+	Terrain = true,
+	Stockings = true,
+}
+
+const function stockings_is_character(inst: Instance): boolean
+	if inst:IsA("Model") and inst:FindFirstChildOfClass("Humanoid") then
+		return true
+	end
+	return false
+end
+
+-- Returns candidate instances (new since the snapshot) mapped to the time first seen.
+const function stockings_candidates(
+	before: { [Instance]: boolean },
+	fallback: Vector3?,
+	first_seen: { [Instance]: number },
+	now: number
+): { Instance }
+	const pts = stockings_points(fallback)
+	const found: { Instance } = {}
+	const present: { [Instance]: boolean } = {}
+
+	const function consider(c: Instance, anywhere: boolean)
+		if before[c] or present[c] or stockings_ignore_names[c.Name] then
+			return
+		end
+		if not (c:IsA("BasePart") or c:IsA("Model") or c:IsA("Folder") or c:IsA("Attachment")) then
+			if not c:FindFirstChildWhichIsA("BasePart", true) then
+				return
+			end
+		end
+		if stockings_is_character(c) then
+			return
+		end
+		const p = stockings_pos(c)
+		if not p then
+			return
+		end
+		if not anywhere and not stockings_near(p, pts) then
+			return
+		end
+		if anywhere and not stockings_near(p, pts) then
+			return
+		end
+		present[c] = true
+		if not first_seen[c] then
+			first_seen[c] = now
+		end
+		table.insert(found, c)
+	end
+
+	const col = workspace:FindFirstChild("Collectibles")
+	if col then
+		for _, c in col:GetChildren() do
+			consider(c, true)
+		end
+	end
+	for _, c in workspace:GetChildren() do
+		if c ~= col and (c:IsA("Model") or c:IsA("BasePart")) then
+			consider(c, false)
+		end
+	end
+	return found
+end
+
+const function stockings_collect_new(fallback: Vector3?, deadline: number): boolean
+	const before = stockings_before
+	if not before then
+		return true
+	end
+	const first_seen: { [Instance]: number } = {}
+	const tried: { [Instance]: number } = {}
+	const console = ad.Console
+	local empty_since: number? = nil
+
+	while not ae.Cancelled and ad.Active and af.autofarm do
+		const now = os.clock()
+		if now >= deadline then
+			break
+		end
+		const found = stockings_candidates(before, fallback, first_seen, now)
+		const root = af.Root
+		local best: Instance? = nil
+		local best_pos: Vector3? = nil
+		local best_d = math.huge
+		local pending = false
+		for _, c in found do
+			if (tried[c] or 0) < 2 then
+				if now - (first_seen[c] or now) < STOCKINGS_SETTLE then
+					pending = true
+				else
+					const p = stockings_pos(c)
+					if p then
+						const d = if root then (p - root.Position).Magnitude else 0
+						if d < best_d then
+							best, best_pos, best_d = c, p, d
+						end
+					end
+				end
+			end
+		end
+
+		if best and best_pos then
+			if console then
+				console.Status(nil, "Doing", "Stockings", "(drop)")
+			end
+			tried[best] = (tried[best] or 0) + 1
+			ai.FarmParticle(best_pos, 3)
+			-- give the server a moment to register the touch
+			const until_ = os.clock() + 0.35
+			while best.Parent and os.clock() < until_ and not ae.Cancelled do
+				ao:Wait()
+			end
+		elseif pending or #found > 0 then
+			ao:Wait()
+		else
+			-- nothing new left; stop unless a drop is still landing (short grace)
+			if empty_since == nil then
+				empty_since = now
+			elseif now - empty_since >= STOCKINGS_EMPTY_GRACE then
+				break
+			end
+			ao:Wait()
+		end
+		if best then
+			empty_since = nil
+		end
+	end
+
+	return not ae.Cancelled
+end
+
 const function i(j, k)
 
 const l = if j == "Snow Machine" then "Blue Flower Field"
@@ -57055,11 +57317,22 @@ if j == "Onett's Lid Art" then
 	end
 
 const n = table.clone(ae)
-	const o = os.clock() + (if l then 35 elseif j == "Stockings" then 10 else 5)
+	const loot_start = os.clock()
+	const o = loot_start + (if l then 35 elseif j == "Stockings" then 10 else 5)
+
+if j == "Stockings" and stockings_before and not ae.Cancelled then
+		-- Stockings fix: first walk to any new drop near the stockings (beequip or other).
+		stockings_collect_new(k, loot_start + 8)
+	end
 
 while not ae.Cancelled and ad.Active and af.autofarm and os.clock() < o do
 		ak(m)
 		ao:Wait()
+	end
+
+	if j == "Stockings" and not ae.Cancelled then
+		-- Stockings fix: sweep again for drops still there, capped at 15 seconds total.
+		stockings_collect_new(k, loot_start + STOCKINGS_MAX_WINDOW)
 	end
 
 if ae.Cancelled then
@@ -57147,7 +57420,11 @@ if r then
 		end
 	end
 
-o.Status(nil, "Doing", l)
+	o.Status(nil, "Doing", l)
+	if l == "Stockings" then
+		-- Stockings fix: remember what was around before using the stockings.
+		stockings_before = stockings_snapshot(m.Position)
+	end
 	ag.Button("Toys", false, am, q)
 
 const t = ap(function()
