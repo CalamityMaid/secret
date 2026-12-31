@@ -40704,8 +40704,14 @@ if x and x:IsA"GuiObject"then
 			end
 		end
 		for x, y in s:GetChildren() do
-			if y.Name == "TileGrid" then
+			if y.Name == "TileGrid" and y.Position.Y.Scale < 0.5 then
 				o(y, q)
+			elseif y.Name == "TileGrid" and y.Position.Y.Scale >= 0.5 then
+
+const z = y:FindFirstChildOfClass"UIScale"
+if z then
+					z:Destroy()
+				end
 			end
 		end
 		for x, y in s:GetDescendants() do
