@@ -46922,6 +46922,7 @@ ab.Folder("Webhook Settings", {
 
 ab.Folder("Graph Settings", {
 		ab.Switch("Enabled", "webhook_graph", false),
+		ab.Switch("Log Telemetry (v2)", "telemetry_enabled", true),
 		ab.TextBox("Webhook URL", "webhook_graph_url", ""),
 		ab.Button("Send Test (Graph)", "webhook_graph_test"),
 	}),
@@ -50776,6 +50777,21 @@ if not y or not z or not A or not B then
 			return t(v, x)
 		end
 
+if B == "rbxassetid://2652424740" or B == "http://www.roblox.com/asset/?id=2652424740" then
+	local festive = ah.FestiveBlessingTokens
+	if not festive then
+		festive = {}
+		ah.FestiveBlessingTokens = festive
+	end
+	local festive_now = os.clock()
+	for festive_id, festive_token in festive do
+		if festive_token.End <= festive_now then
+			festive[festive_id] = nil
+		end
+	end
+	festive[A] = { Pos = z, End = festive_now + y }
+end
+
 const D = ad(z) or "None"
 		const E = b[D]
 
@@ -50871,6 +50887,10 @@ if not ac.hide_tokens or ac.hide_honey_tokens and B ~= j then
 	elseif v == "Collect" then
 		const x = w
 const y = x.ID
+if ah.FestiveBlessingTokens then
+	ah.FestiveBlessingTokens[y] = nil
+end
+
 		const z = (ak ).OnTokenCollect
 		if z then
 			pcall(z, y)
@@ -51771,34 +51791,24 @@ table.insert(d, { label = J, rate = math.floor(H), bag_pct = A })
 end
 
 const function z(A)
-const B = if type(ad.webhook_graph_url) == "string" and ad.webhook_graph_url ~= ""
-		then ad.webhook_graph_url
-		else ad.webhook_url
-
-if type(B) ~= "string" or B == "" then
-		return false
-	end
-
 if writefile then
 		if isfolder and makefolder then
-			if not isfolder"atlas"then
-				pcall(makefolder, "atlas")
-			end
-			if not isfolder"atlas/_telemetry"then
-				pcall(makefolder, "atlas/_telemetry")
+			for _, dir in { "atlas", "atlas/_telemetry", "atlas/_telemetry/v2", "atlas/_telemetry/v2/_triggers" } do
+				if not isfolder(dir) then
+					pcall(makefolder, dir)
+				end
 			end
 		end
 		const C = pcall(function()
 			writefile(
-				"atlas/_telemetry/_trigger.json",
+				`atlas/_telemetry/v2/_triggers/{af.UserId}.json`,
 				ag:JSONEncode{
 					userId = tostring(af.UserId),
 					username = af.Name,
-					webhook = B,
 					test = A == true,
 					ts = os.time(),
 				}
-)
+			)
 		end)
 		if C then
 			return true
@@ -51868,9 +51878,7 @@ if os.clock() >= i then
 			if ad.webhook then
 				A()
 			end
-			if ad.webhook_graph then
-				z(false)
-			end
+			-- Hourly reports are scheduled on the full hour by the local watcher
 		end
 	end
 end)
@@ -52205,185 +52213,808 @@ end)
 
 return true
 end a.cd=function()local ab=a.cache.cd if not ab then ab={c=aa()}a.cache.cd=ab end return ab.c end end do local function aa()
-const ab = a.E()
-const ac = a.f()
-const ad = a.a()
-const ae = ad.LocalPlayer
-const af = ad.HttpService
-const ag = a.d()
+const Tasks = a.E()
+const Listeners = a.e()
+const State = a.f()
+const StateConfig = a.h().State
+const Services = a.a()
+const Player = Services.LocalPlayer
+const HttpService = Services.HttpService
+const Remotes = a.d()
+const Field = a.j()
+const BearMorphs = a.T()
+const NectarFields = a.Z()
 
-const ah = 5
-const ai = "atlas/_telemetry"
-const aj = `{ai}/{ae.UserId}.jsonl`
-const ak = 1800
+const SAMPLE_INTERVAL = 5
+const META_EVERY = 6 -- every 30s
+const RETENTION_SECONDS = 7 * 86400
+const SESSION_RESUME_GAP = 45 * 60
 
-local b = 0
+const ROOT_DIR = "atlas/_telemetry"
+const V2_DIR = "atlas/_telemetry/v2"
+const USER_DIR = `{V2_DIR}/{Player.UserId}`
+const SESSION_PATH = `{USER_DIR}/session.json`
 
-const function c()
-	if isfolder and makefolder then
-		if not isfolder"atlas"then
-			pcall(makefolder, "atlas")
-		end
-		if not isfolder(ai) then
-			pcall(makefolder, ai)
+const FIELD_TO_NECTAR: { [string]: string } = {}
+for nectar, fields in NectarFields do
+	if type(fields) == "table" then
+		for _, fname in fields do
+			FIELD_TO_NECTAR[fname] = nectar
 		end
 	end
 end
 
-const function d(e)
-local f = 0
-	pcall(function()
-		const g = ag.GetBuffTile(e)
-		if g then
-			f = g.Combo or 1
+const BOSS_NAMES = {
+	"Coconut Crab",
+	"Stump Snail",
+	"Tunnel Bear",
+	"King Beetle",
+	"Mondo Chick",
+	"Commando Chick",
+	"Stick Bug",
+}
+
+const BUG_NAMES = {
+	"Ladybug",
+	"Rhino Beetle",
+	"Mantis",
+	"Scorpion",
+	"Spider",
+	"Werewolf",
+	"Aphid",
+	"Rage Aphid",
+	"Diamond Aphid",
+	"Armored Aphid",
+}
+
+const POLLEN_SOURCE_TAGS = {
+	"Bee Ability",
+	"Bee Gather",
+	"Tool",
+	"Planter",
+	"Movement Collection",
+}
+
+const POLLEN_ABILITY_TAGS = {
+	"Bubble",
+	"Gold Bubble",
+	"Tide Popper",
+	"Dark Scythe",
+	"Gummy Baller",
+	"Petal Wand",
+	"Porcelain Dipper",
+	"Bomb",
+	"Blue Bomb",
+	"Red Bomb",
+	"Buzz Bomb",
+	"Scratch",
+	"Falling Coconut",
+	"Smile",
+	"Star Shower",
+	"Tornado",
+	"Flame",
+	"Fuzz Bomb",
+	"Target Practice",
+	"Triangulate",
+	"Mark Surge",
+	"Blue Pulse",
+	"Red Pulse",
+	"Beamstorm",
+	"Fetch",
+	"Lob",
+	"Beesmas Lights",
+	"Star Saw",
+}
+
+const GENERIC_BEE_TAGS: { [string]: boolean } = {
+	["Bee"] = true,
+	["Gifted Bee"] = true,
+	["Ungifted Bee"] = true,
+	["Blue Bee"] = true,
+	["Red Bee"] = true,
+	["Colorless Bee"] = true,
+	["Common Bee"] = true,
+	["Rare Bee"] = true,
+	["Epic Bee"] = true,
+	["Legendary Bee"] = true,
+	["Mythic Bee"] = true,
+	["Event Bee"] = true,
+}
+
+const function ensure_dirs()
+	if isfolder and makefolder then
+		for _, dir in { "atlas", ROOT_DIR, V2_DIR, USER_DIR } do
+			if not isfolder(dir) then
+				pcall(makefolder, dir)
+			end
 		end
-	end)
-	return f
+	end
 end
 
-const function e(f)
-local g = 0
-	pcall(function()
-		if ag.GetBuffTile(f) then
-			g = 1
-		end
-	end)
-	return g
+const function hour_key(ts: number): string
+	return os.date("%Y-%m-%d_%H", ts) :: string
 end
 
-const function f()
-if ac.Paused then
+const function hour_path(hkey: string): string
+	return `{USER_DIR}/{hkey}.jsonl`
+end
+
+const function append_line(path: string, line: string)
+	pcall(function()
+		if appendfile and isfile and isfile(path) then
+			appendfile(path, line)
+		elseif writefile then
+			writefile(path, line)
+		end
+	end)
+end
+
+const function prune_old_files(now_ts: number)
+	if not listfiles or not delfile then
+		return
+	end
+	pcall(function()
+		const files = listfiles(USER_DIR)
+		if type(files) ~= "table" then
+			return
+		end
+		for _, fp in files do
+			const y, mo, d, h = string.match(tostring(fp), "(%d%d%d%d)%-(%d%d)%-(%d%d)_(%d%d)%.jsonl$")
+			if y and mo and d and h then
+				const fts = os.time({
+					year = tonumber(y) :: number,
+					month = tonumber(mo) :: number,
+					day = tonumber(d) :: number,
+					hour = tonumber(h) :: number,
+					min = 0,
+					sec = 0,
+				})
+				if fts and (now_ts - fts) > RETENTION_SECONDS then
+					pcall(delfile, fp)
+				end
+			end
+		end
+	end)
+end
+
+const function get_physical_field(): string
+	local f: string? = nil
+	pcall(function()
+		if State.Root then
+			f = Field.Find(State.Root.Position)
+		end
+	end)
+	return f or "None"
+end
+
+const function get_activity(phys_field: string?): string
+	if State.Paused then
 		return "other"
 	end
-	const g = ac.Task1
-	const h = ac.Task2
-	const i = if h then h.Name else ""
-	const j = if g then g.Name else ""
-	if i == "convert" or i == "wreath" then
+	const t1 = State.Task1
+	const t2 = State.Task2
+	const name1 = if t1 then t1.Name else ""
+	const name2 = if t2 then t2.Name else ""
+	if name2 == "convert" or name1 == "wreath" then
 		return "convert"
 	end
-	if ac.Status == "farm" or j == "set_field" or j == "winds" or j == "follow" then
+	if
+		State.Status == "farm"
+		or name1 == "set_field"
+		or name1 == "winds"
+		or name1 == "follow"
+		or name1 == "planter_field"
+		or name1 == "passives"
+		or name1 == "combococonutfield"
+	then
+		return "gather"
+	end
+	const pf = phys_field or get_physical_field()
+	if pf ~= "None" and (name1 == "quests" or (name2 ~= "" and name2 ~= "convert")) then
 		return "gather"
 	end
 	return "other"
 end
 
-const function g()
-const h= {}
-	const i = workspace:GetServerTimeNow()
-	for j, k in { "Comforting", "Motivating", "Satisfying", "Refreshing", "Invigorating" } do
-		local l = 0
-		pcall(function()
-			const m = ag.GetBuffTile(`{k} Nectar`)
-			if m and type(m.TimerDur) == "number" and type(m.TimerStart) == "number" then
-				const n = math.max(0, m.TimerDur - (i - m.TimerStart))
-				l = math.floor(math.clamp((n / (864E2)) * 100, 0, 100))
-			end
-		end)
-		h[k] = l
-	end
-	return h
+const function buff_val(name: string): number
+	local val = 0
+	pcall(function()
+		const tile = Remotes.GetBuffTile(name)
+		if tile then
+			val = tile.Combo or 1
+		end
+	end)
+	return val
 end
 
-const function h()
-const i= {}
+const function buff_on(name: string): number
+	local on = 0
 	pcall(function()
-		const j = ag.GetPlanters()
-		if type(j) == "table" then
-			for k = 1, math.min(3, #j) do
-				const l = j[k]
-				if l then
-					table.insert(i, {
-						n = tostring(l.Type or "Planter"),
-						f = tostring(l.Field or ""),
-						g = if type(l.GrowthPercent) == "number" then math.floor(l.GrowthPercent * 100) else 0,
+		if Remotes.GetBuffTile(name) then
+			on = 1
+		end
+	end)
+	return on
+end
+
+const function read_tile_text(tile: any): string?
+	local txt: string? = nil
+	pcall(function()
+		if tile and tile.Obj then
+			for _, desc in tile.Obj:GetDescendants() do
+				if desc:IsA("TextLabel") and desc.Text ~= "" then
+					txt = desc.Text
+					break
+				end
+			end
+		end
+	end)
+	return txt
+end
+
+const function read_core_stats(): (number, number, number)
+	local honey = 0
+	local pollen = 0
+	local capacity = 0
+	pcall(function()
+		const c = Remotes.Cache()
+		honey = c.Honey or 0
+		pollen = c.Pollen or 0
+		capacity = c.Capacity or 0
+	end)
+	pcall(function()
+		const cs = Player:FindFirstChild("CoreStats")
+		if cs then
+			const h = cs:FindFirstChild("Honey")
+			const p = cs:FindFirstChild("Pollen")
+			const cap = cs:FindFirstChild("Capacity")
+			if h and h:IsA("NumberValue") then
+				honey = h.Value
+			end
+			if p and p:IsA("NumberValue") then
+				pollen = p.Value
+			end
+			if cap and cap:IsA("NumberValue") then
+				capacity = cap.Value
+			end
+		end
+	end)
+	return honey, pollen, capacity
+end
+
+const function read_balloon_pollen(): number?
+	local bp: number? = nil
+	pcall(function()
+		const c = Remotes.Cache()
+		const hb = c and c.HiveBalloon
+		if type(hb) == "table" and type((hb :: any).Pollen) == "number" then
+			bp = (hb :: any).Pollen
+		end
+	end)
+	return bp
+end
+
+const function read_flame_heat(): number
+	local fh = 0
+	pcall(function()
+		const c = Remotes.Cache() :: any
+		if c and type(c.Transient) == "table" and type(c.Transient.FlameHeat) == "number" and c.Transient.FlameHeat > 0 then
+			fh = math.floor((1 + c.Transient.FlameHeat) * 100 + 0.5) / 100
+		end
+	end)
+	if fh == 0 then
+		fh = buff_val("Flame Heat")
+	end
+	return fh
+end
+
+const function read_bear_morph(): number
+	for morph_name in BearMorphs do
+		if buff_on(morph_name) == 1 then
+			return 1
+		end
+	end
+	return buff_on("Bear Morph")
+end
+
+const function read_sparse_buffs(phys_field: string): { [string]: number }
+	const b: { [string]: number } = {}
+	const function put(k: string, v: number)
+		if v and v > 0 then
+			b[k] = v
+		end
+	end
+	if phys_field ~= "None" then
+		put("fb", buff_val(`{phys_field} Boost`))
+	end
+	put("blue", buff_val("Blue Boost"))
+	put("red", buff_val("Red Boost"))
+	put("pop", buff_val("Pop Star Aura"))
+	put("haste", buff_val("Haste"))
+	put("focus", buff_val("Focus"))
+	put("inspire", buff_val("Inspire"))
+	put("bomb", buff_val("Bomb Combo"))
+	put("baura", buff_val("Balloon Aura"))
+	put("rf", buff_val("Reindeer Fetch"))
+	put("rg", buff_val("Reindeer Guidance"))
+	put("flame", read_flame_heat())
+	put("fc", buff_val("Field Corruption"))
+	put("hm", buff_val("Honey Mark"))
+	put("pm", buff_val("Pollen Mark"))
+	put("mel", buff_on("Melody"))
+	put("bm", read_bear_morph())
+	put("bl", buff_on("Baby Love"))
+	const gs = if buff_on("Guiding Star Aura") == 1 or buff_on("Guiding Star Aura+") == 1 then 1 else 0
+	put("gs", gs)
+	return b
+end
+
+const function get_nectars(): { [string]: number }
+	const out: { [string]: number } = {}
+	const now = workspace:GetServerTimeNow()
+	for _, k in { "Comforting", "Motivating", "Satisfying", "Refreshing", "Invigorating" } do
+		local pct = 0
+		pcall(function()
+			const tile = Remotes.GetBuffTile(`{k} Nectar`)
+			if tile and type(tile.TimerDur) == "number" and type(tile.TimerStart) == "number" then
+				const left = math.max(0, tile.TimerDur - (now - tile.TimerStart))
+				pct = math.floor(math.clamp((left / 86400) * 100, 0, 100))
+			end
+		end)
+		out[k] = pct
+	end
+	return out
+end
+
+const function get_sidebar_buffs(): { [string]: any }
+	const out: { [string]: any } = {}
+	const now = workspace:GetServerTimeNow()
+	const tracked = {
+		{ key = "wc", name = "Wealth Clock" },
+		{ key = "bb", name = "Balloon Blessing" },
+		{ key = "bloat", name = "Bubble Bloat" },
+		{ key = "tide", name = "Tide Blessing" },
+		{ key = "mondo", name = "Mondo Chick Blessing" },
+	}
+	for _, item in tracked do
+		pcall(function()
+			const tile = Remotes.GetBuffTile(item.name) :: any
+			if tile then
+				const entry: { [string]: any } = {}
+				if type(tile.Combo) == "number" then
+					entry.c = tile.Combo
+				end
+				const txt = read_tile_text(tile)
+				if txt then
+					entry.txt = txt
+				end
+				if type(tile.TimerDur) == "number" and tile.TimerDur > 0 and type(tile.TimerStart) == "number" then
+					const left = math.max(0, tile.TimerDur - (now - tile.TimerStart))
+					entry.pct = math.floor(math.clamp((left / tile.TimerDur) * 100, 0, 100))
+				end
+				out[item.key] = entry
+			end
+		end)
+	end
+	return out
+end
+
+-- Track active planter ActorIDs to count harvests accurately
+local known_planters: { [number]: boolean } = {}
+local planters_harvested = 0
+local sprouts_seen = 0
+
+const function get_planters(): { { [string]: any } }
+	const out: { { [string]: any } } = {}
+	const current_ids: { [number]: boolean } = {}
+	pcall(function()
+		const list = Remotes.GetPlanters()
+		const ptypes = Remotes.PlanterTypes
+		if type(list) == "table" then
+			for _, p in list do
+				if type(p) == "table" and (p :: any).IsMine ~= false then
+					const aid = p.ActorID
+					if type(aid) == "number" then
+						current_ids[aid] = true
+					end
+					local fname = ""
+					if p.Pos then
+						fname = Field.Find(p.Pos) or ""
+					end
+					const pct = if type(p.GrowthPercent) == "number" then math.floor(p.GrowthPercent * 100 + 0.5) else 0
+					local rem: number? = nil
+					if type(p.GrowthPercent) == "number" and ptypes and ptypes[p.Type] and type(ptypes[p.Type].MaxGrowth) == "number" then
+						rem = math.max(0, math.floor(ptypes[p.Type].MaxGrowth * (1 - p.GrowthPercent)))
+					end
+					table.insert(out, {
+						n = tostring(p.Type or "Planter"),
+						f = fname,
+						nec = FIELD_TO_NECTAR[fname] or "",
+						g = pct,
+						rem = rem,
 					})
 				end
 			end
 		end
 	end)
-	return i
+	for aid in known_planters do
+		if not current_ids[aid] then
+			planters_harvested += 1
+		end
+	end
+	known_planters = current_ids
+	return out
 end
 
-const function i()
+const function read_game_counters(): { [string]: number }
+	const st: { [string]: number } = {
+		q = 0,
+		boss = 0,
+		bug = 0,
+		vic = 0,
+		win = 0,
+		spr = sprouts_seen,
+		plh = planters_harvested,
+		tix = 0,
+	}
+	pcall(function()
+		const c = Remotes.Cache() :: any
+		if not c then
+			return
+		end
+		if type(c.Quests) == "table" and type(c.Quests.Completed) == "table" then
+			st.q += #c.Quests.Completed
+		end
+		if type(c.Totals) == "table" then
+			if type(c.Totals.QuestPoolCounts) == "table" then
+				for _, v in c.Totals.QuestPoolCounts do
+					if type(v) == "number" then
+						st.q += v
+					end
+				end
+			end
+			const kills = c.Totals.Kills
+			if type(kills) == "table" then
+				for _, bn in BOSS_NAMES do
+					st.boss += (kills[bn] or 0)
+				end
+				for _, gn in BUG_NAMES do
+					st.bug += (kills[gn] or 0)
+				end
+				st.vic = (kills["Vicious Bee"] or 0) + (kills["Gifted Vicious Bee"] or 0)
+				st.win = kills["Windy Bee"] or 0
+			end
+		end
+		if type(c.Eggs) == "table" and type(c.Eggs.Ticket) == "number" then
+			st.tix = c.Eggs.Ticket
+		end
+	end)
+	return st
+end
+
+const function read_pollen_snapshot(): { [string]: any }?
+	local snap: { [string]: any }? = nil
+	pcall(function()
+		const c = Remotes.Cache() :: any
+		const pol = c and c.Totals and c.Totals.Pollen
+		if type(pol) ~= "table" then
+			return
+		end
+		const by_tag = pol.ByTag
+		const tags: { [string]: number } = {}
+		if type(by_tag) == "table" then
+			for _, k in POLLEN_SOURCE_TAGS do
+				const v = by_tag[k]
+				if type(v) == "number" and v > 0 then
+					tags[k] = v
+				end
+			end
+			for _, k in POLLEN_ABILITY_TAGS do
+				const v = by_tag[k]
+				if type(v) == "number" and v > 0 then
+					tags[k] = v
+				end
+			end
+			for k, v in by_tag do
+				if
+					type(k) == "string"
+					and type(v) == "number"
+					and v > 0
+					and not GENERIC_BEE_TAGS[k]
+					and string.sub(k, -4) == " Bee"
+					and string.sub(k, 1, 9) ~= "Summoned "
+				then
+					tags[k] = v
+				end
+			end
+		end
+		snap = {
+			all = if type(pol.All) == "number" then pol.All else 0,
+			tags = tags,
+		}
+	end)
+	return snap
+end
+
+-- Session state
+type SessionData = {
+	v: number,
+	uid: string,
+	u: string,
+	start_t: number,
+	last_t: number,
+	job_id: string,
+	start_honey: number,
+	earned_total: number,
+	earned_gather: number,
+	earned_convert: number,
+	earned_other: number,
+	time_gather: number,
+	time_convert: number,
+	time_other: number,
+	disconnects: number,
+	base_stats: { [string]: number },
+}
+
+local session: SessionData
+local last_honey: number = 0
+local honey_listener_connected = false
+
+const function load_or_init_session(): SessionData
+	const now = os.time()
+	const honey = read_core_stats()
+	const job = tostring(game.JobId or "")
+	local loaded: SessionData? = nil
+	if isfile and readfile and isfile(SESSION_PATH) then
+		pcall(function()
+			const raw = readfile(SESSION_PATH)
+			const obj = HttpService:JSONDecode(raw)
+			if type(obj) == "table" and obj.v == 2 and type(obj.last_t) == "number" and (now - obj.last_t) <= SESSION_RESUME_GAP then
+				loaded = obj
+			end
+		end)
+	end
+	if loaded then
+		const s = loaded :: SessionData
+		if s.job_id ~= "" and job ~= "" and s.job_id ~= job then
+			s.disconnects = (s.disconnects or 0) + 1
+			s.job_id = job
+		end
+		s.last_t = now
+		return s
+	end
+	return {
+		v = 2,
+		uid = tostring(Player.UserId),
+		u = Player.Name,
+		start_t = now,
+		last_t = now,
+		job_id = job,
+		start_honey = honey,
+		earned_total = 0,
+		earned_gather = 0,
+		earned_convert = 0,
+		earned_other = 0,
+		time_gather = 0,
+		time_convert = 0,
+		time_other = 0,
+		disconnects = 0,
+		base_stats = read_game_counters(),
+	}
+end
+
+const function save_session()
+	if not writefile then
+		return
+	end
+	pcall(function()
+		session.last_t = os.time()
+		writefile(SESSION_PATH, HttpService:JSONEncode(session))
+	end)
+end
+
+const function record_honey_delta(new_honey: number, act: string?)
+	if last_honey > 0 and new_honey > last_honey then
+		const dh = new_honey - last_honey
+		const a = act or get_activity(nil)
+		session.earned_total += dh
+		if a == "gather" then
+			session.earned_gather += dh
+		elseif a == "convert" then
+			session.earned_convert += dh
+		else
+			session.earned_other += dh
+		end
+	end
+	last_honey = new_honey
+end
+
+-- Conversion cycle tracking
+local prev_act: string = "other"
+local gather_since_conv_s: number = 0
+local cycle_start_earned: number = 0
+local conv_start_t: number = 0
+local conv_start_earned: number = 0
+local active_hour_key: string = ""
+local tick_num: number = 0
+local last_tick_t: number = 0
+
+const function setup_listeners()
+	pcall(function()
+		const cs = Player:FindFirstChild("CoreStats")
+		const h = if cs then cs:FindFirstChild("Honey") else nil
+		if h and h:IsA("NumberValue") then
+			last_honey = h.Value
+			Listeners.Add("telemetry_honey", h.Changed:Connect(function(val: number)
+				if StateConfig.telemetry_enabled == false then
+					last_honey = val
+					return
+				end
+				record_honey_delta(val, nil)
+			end))
+			honey_listener_connected = true
+		end
+	end)
+	pcall(function()
+		const sprouts = workspace:FindFirstChild("Sprouts")
+		if sprouts then
+			Listeners.Add("telemetry_sprout", sprouts.ChildRemoved:Connect(function(inst: Instance)
+				if inst.Name == "Sprout" and inst:IsA("BasePart") then
+					const sf = Field.Find(inst.Position)
+					if sf and sf == get_physical_field() then
+						sprouts_seen += 1
+					end
+				end
+			end))
+		end
+	end)
+	pcall(function()
+		const GuiService = game:GetService("GuiService")
+		Listeners.Add("telemetry_disconnect", GuiService.ErrorMessageChanged:Connect(function(msg: string)
+			if type(msg) == "string" and msg ~= "" then
+				session.disconnects += 1
+				save_session()
+			end
+		end))
+	end)
+end
+
+const function write_meta(path: string, now: number)
+	const pl = get_planters()
+	const st = read_game_counters()
+	st.dc = session.disconnects
+	const meta = HttpService:JSONEncode({
+		k = "m",
+		t = now,
+		nec = get_nectars(),
+		pl = pl,
+		sb = get_sidebar_buffs(),
+		st = st,
+		pol = read_pollen_snapshot(),
+		ses = {
+			st = session.start_t,
+			sh = session.start_honey,
+			eh = session.earned_total,
+			eg = session.earned_gather,
+			ec = session.earned_convert,
+			eo = session.earned_other,
+			tg = session.time_gather,
+			tc = session.time_convert,
+			to = session.time_other,
+			dc = session.disconnects,
+			base = session.base_stats,
+		},
+	}) .. "\n"
+	append_line(path, meta)
+	save_session()
+end
+
+const function write_sample()
+	if StateConfig.telemetry_enabled == false then
+		return
+	end
 	if not appendfile and not writefile then
 		return
 	end
 
-local j = 0
-	local k = 0
-	local l = 0
-	pcall(function()
-		const m = ag.Cache()
-		j = m.Honey or 0
-		k = m.Pollen or 0
-		l = m.Capacity or 0
-	end)
-	pcall(function()
-		const m = ae:FindFirstChild"CoreStats"
-if m then
-			const n = m:FindFirstChild"Pollen"
-const o = m:FindFirstChild"Capacity"
-if n and n:IsA"NumberValue"then
-				k = n.Value
-			end
-			if o and o:IsA"NumberValue"then
-				l = o.Value
-			end
-		end
-	end)
+	const now = os.time()
+	const hkey = hour_key(now)
+	const path = hour_path(hkey)
+	const rolled = (hkey ~= active_hour_key)
+	if rolled then
+		ensure_dirs()
+		active_hour_key = hkey
+		prune_old_files(now)
+	end
 
-const m = ac.FieldName or "None"
-	const n = af:JSONEncode{
-		t = os.time(),
-		u = ae.Name,
-		h = j,
-		p = k,
-		cap = l,
-		f = m,
-		act = f(),
-		fb = d(`{m} Boost`),
-		blue = d"Blue Boost",
-		red = d"Red Boost",
-		pop = d"Pop Star Aura",
-		haste = d"Haste",
-		focus = d"Focus",
-		inspire = d"Inspire",
-		bomb = d"Bomb Combo",
-		baura = d"Balloon Aura",
-		rf = d"Reindeer Fetch",
-		flame = d"Flame Heat",
-		fc = d"Field Corruption",
-		hm = e"Honey Mark",
-		pm = e"Pollen Mark",
-		mel = e"Melody",
-		bm = e"Bear Morph",
-		bl = e"Baby Love",
-		gs = e"Guiding Star",
-		nec = g(),
-		pl = h(),
-	}.. "\n"
+	const honey, pollen, capacity = read_core_stats()
+	const phys_field = get_physical_field()
+	const act = get_activity(phys_field)
 
-pcall(function()
-		if b >= ak and writefile then
-			writefile(aj, n)
-			b = 1
-		elseif appendfile and isfile and isfile(aj) then
-			appendfile(aj, n)
-			b += 1
-		elseif writefile then
-			writefile(aj, n)
-			b = 1
+	if not honey_listener_connected then
+		record_honey_delta(honey, act)
+	else
+		last_honey = honey
+	end
+
+	const dt = if last_tick_t > 0 then math.clamp(now - last_tick_t, 1, 30) else SAMPLE_INTERVAL
+	last_tick_t = now
+	if act == "gather" then
+		session.time_gather += dt
+		gather_since_conv_s += dt
+	elseif act == "convert" then
+		session.time_convert += dt
+	else
+		session.time_other += dt
+	end
+
+	-- Conversion cycle transitions
+	if act == "convert" and prev_act ~= "convert" then
+		conv_start_t = now
+		conv_start_earned = session.earned_total
+	elseif prev_act == "convert" and act ~= "convert" then
+		const c_dur = now - conv_start_t
+		if conv_start_t > 0 and c_dur >= 5 then
+			const conv_line = HttpService:JSONEncode({
+				k = "conv",
+				t = conv_start_t,
+				te = now,
+				g_s = gather_since_conv_s,
+				c_s = c_dur,
+				h = math.max(0, session.earned_total - cycle_start_earned),
+				hc = math.max(0, session.earned_total - conv_start_earned),
+			}) .. "\n"
+			append_line(path, conv_line)
 		end
-	end)
+		gather_since_conv_s = 0
+		cycle_start_earned = session.earned_total
+		conv_start_t = 0
+	end
+	prev_act = act
+
+	const rec: { [string]: any } = {
+		k = "s",
+		t = now,
+		u = Player.Name,
+		h = honey,
+		eh = session.earned_total,
+		eg = session.earned_gather,
+		ec = session.earned_convert,
+		eo = session.earned_other,
+		p = pollen,
+		cap = capacity,
+		f = phys_field,
+		act = act,
+		b = read_sparse_buffs(phys_field),
+	}
+	const bp = read_balloon_pollen()
+	if bp ~= nil then
+		rec.bp = bp
+	end
+	const target_field = State.FieldName
+	if target_field and target_field ~= "" and target_field ~= phys_field then
+		rec.tf = target_field
+	end
+
+	append_line(path, HttpService:JSONEncode(rec) .. "\n")
+
+	tick_num += 1
+	if rolled or (tick_num % META_EVERY == 1) then
+		write_meta(path, now)
+	end
 end
 
-c()
+ensure_dirs()
+get_planters() -- seed known_planters without counting initial planters as harvested
+session = load_or_init_session()
+cycle_start_earned = session.earned_total
+save_session()
+setup_listeners()
 
-ab.Add("telemetry_loop", function()
-	while ac.Active do
-		i()
-		task.wait(ah)
+Tasks.Add("telemetry_loop", function()
+	while State.Active do
+		write_sample()
+		task.wait(SAMPLE_INTERVAL)
 	end
 end)
 
@@ -57667,6 +58298,93 @@ return "honey"
 return nil
 end
 
+const function collect_festive_while_converting()
+	local festive = an.FestiveBlessingTokens
+	if not ad.convert_festive_gift or not festive then
+		return true
+	end
+
+	local root = an.Root
+	local humanoid = an.Humanoid
+	local home = d.SpawnPos.Value.Position
+	local moved = false
+	local started = os.clock()
+
+	local function interrupted()
+		return ao.Cancelled or ao.Cancelled2 or not an.Active or an.Paused
+			or humanoid.Health <= 0 or an.Root ~= root
+	end
+
+	for _ = 1, 3 do
+		if interrupted() or not ad.convert_festive_gift or os.clock() - started >= 6 then
+			break
+		end
+
+		local now = os.clock()
+		local target = nil
+		local best = math.huge
+		for id, token in festive do
+			if token.End <= now then
+				festive[id] = nil
+			elseif not token.Attempted then
+				local pos = token.Pos
+				local hx, hz = pos.X - home.X, pos.Z - home.Z
+				if hx * hx + hz * hz <= 100 * 100 and math.abs(pos.Y - home.Y) <= 20 then
+					local dx, dz = pos.X - root.Position.X, pos.Z - root.Position.Z
+					local distance = dx * dx + dz * dz
+					local travel = math.sqrt(distance) / math.max(humanoid.WalkSpeed, 1)
+					if distance < best and token.End - now > travel then
+						target = id
+						best = distance
+					end
+				end
+			end
+		end
+
+		if target == nil then
+			break
+		end
+
+		local token = festive[target]
+		token.Attempted = true
+		local deadline = math.min(token.End, os.clock() + 4, started + 8)
+		local arrived = nil
+		moved = true
+
+		while festive[target] == token and os.clock() < deadline and not interrupted() and ad.convert_festive_gift do
+			local dx = token.Pos.X - root.Position.X
+			local dz = token.Pos.Z - root.Position.Z
+			local distance = dx * dx + dz * dz
+			if distance <= 2.5 * 2.5 then
+				humanoid:Move(Vector3.zero, false)
+				arrived = arrived or os.clock()
+				if os.clock() - arrived >= 0.5 then
+					break
+				end
+			else
+				if arrived and os.clock() - arrived >= 0.5 then
+					break
+				end
+				humanoid:Move(Vector3.new(dx, 0, dz).Unit, false)
+			end
+			c.Heartbeat:Wait()
+		end
+
+		if not interrupted() then
+			humanoid:Move(Vector3.zero, false)
+		end
+	end
+
+	if interrupted() then
+		return not ao.Cancelled and not ao.Cancelled2 and an.Active and humanoid.Health > 0 and an.Root == root
+	end
+
+	if moved then
+		return ak(home, "Hive")
+	end
+	return true
+end
+
 local m
 
 ac.Add("convert", function(n, p)
@@ -57734,7 +58452,9 @@ end
 		end
 
 if ad.convert_festive_gift then
-
+		if not collect_festive_while_converting() then
+			return false
+		end
 end
 
 b(function()
