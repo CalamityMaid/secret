@@ -53309,6 +53309,8 @@ if w and w:IsA"Decal"then
 						m(v, "SURPRISE PARTY", ak(255, 130, 235), o)
 					elseif string.find(x, "8083436978", 1, true) then
 						m(v, "BALLOON TOKEN", an, o)
+					elseif string.find(x, "1629547638", 1, true) then
+						m(v, "TOKEN LINK", ak(150, 240, 255), o)
 					end
 				end
 			end
@@ -53347,8 +53349,37 @@ if s then
 
 const v, w = l"Pop Star Aura"
 if v and v > 0 then
+		local x = w
+		const y = workspace:FindFirstChild"Particles"
+const z = ah.Character
+		const A = z and z:FindFirstChild"HumanoidRootPart"
+if y and A and A:IsA"BasePart"then
+			local B = 80
+			for C, D in y:GetChildren() do
+				if string.find(D.Name, "PopStar", 1, true) then
+					const E = if D:IsA"BasePart"
+then D
+						elseif D:IsA"Model"then (D.PrimaryPart or D:FindFirstChildWhichIsA("BasePart", true))
+						else D:FindFirstChildWhichIsA("BasePart", true)
+					if E then
+						const F = (E.Position - A.Position).Magnitude
+						if F < B then
+							B = F
+							for G, H in D:GetDescendants() do
+								if H:IsA"TextLabel"and H.Text ~= "" then
+									const I = tonumber(string.match(H.Text, "^(%d+)$"))
+									if I and I > x then
+										x = I
+									end
+								end
+							end
+						end
+					end
+				end
+			end
+		end
 		e.TextColor3 = an
-		e.Text = string.format("★ %d • %.0fs", w, math.max(0, v))
+		e.Text = string.format("★ %d • %.0fs", x, math.max(0, v))
 	else
 		local x = 0
 local y, z =ai("Pop Star", true)
