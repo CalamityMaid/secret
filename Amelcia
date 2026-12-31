@@ -2388,13 +2388,25 @@ const C = x * x
 	local H, I, J = 0, 0, 0
 	local K = v.Position
 	local L = K
+	local slide_dt = 0
 
 while not o(u) and not (B and e.Cancelled2) do
 		const M, N = E - L.X, G - L.Z
 		const O = if y then F - L.Y else 0
 		const P = M * M + N * N
 
+		-- Speed-aware arrival: at high speed and low frame rate one frame of
+		-- travel can jump past a fixed arrival radius, so widen it to about one
+		-- frame of travel and stop instead of turning back and oscillating.
+		const slide_step = u.WalkSpeed * slide_dt
+		const slide_reach = math.max(x, slide_step * 1.2)
+
 if P + O * O < C then
+			return true
+		end
+
+if P + O * O < slide_reach * slide_reach or P + O * O < slide_step * slide_step then
+			u:Move(Vector3.zero, false)
 			return true
 		end
 
@@ -2410,6 +2422,7 @@ if (D and H >= 6) or (I > 0.1 and J >= s) or P == 0 then
 
 u:Move(Vector3.new(M, 0, N).Unit, false)
 		const Q = i:Wait()
+		slide_dt = Q
 		H += Q
 
 L = v.Position
@@ -39020,6 +39033,7 @@ const I = z * z
 
 local K, L = G.Position
 local M = 0
+	local slide_dt = 0
 
 while true do
 		if m(H) or d.Cancelled2 or A and B and not A[B] then
@@ -39032,6 +39046,24 @@ const N = G.Position
 const P = O.X - N.X
 		const Q = O.Z - N.Z
 		const R = P * P + Q * Q
+
+		-- Speed-aware arrival (see WalkTo), except while holding for a Cloud Boost.
+		if not F and R >= I then
+			const slide_step = H.WalkSpeed * slide_dt
+			const slide_reach = math.max(z, slide_step * 1.2)
+
+if R < slide_reach * slide_reach or R < slide_step * slide_step then
+				H:Move(Vector3.zero, false)
+
+if D and B then
+					b.PreciseCollected[B] = true
+				elseif C and A and B then
+					A[B] = nil
+				end
+
+return true
+			end
+		end
 
 if R < I then
 			if F then
@@ -39063,6 +39095,7 @@ return true
 L = true
 		H:Move(Vector3.new(P, 0, Q).Unit, false)
 		const S = f.PreRender:Wait()
+		slide_dt = S
 
 if os.clock() - J > 0.2 and (G.Position - K).Magnitude < 0.1 then
 			M += S
@@ -58601,6 +58634,7 @@ local cw_pct = 0
 local cw_in_field = true
 local cw_balloon_since
 local cw_alt_since
+local micro_wait_since
 
 const function cw_waiting(since)
 	return ad.convert_wait and (not since or os.clock() - since < ad.convert_wait_time)
@@ -58809,6 +58843,15 @@ const v = af()
 	const micro_capacity = d.CoreStats.Capacity.Value
 	const micro_pct = if micro_capacity > 0 then d.CoreStats.Pollen.Value / micro_capacity * 100 else 0
 
+	-- Outside every field (an accidental slip), Micro-Converters also respect the
+	-- convert wait. Inside a recognized field they keep firing immediately.
+	const micro_full = micro_pct >= (if ad.sprout_emergency then 95 else ad.convert_honey_at)
+	if cw_in_field or not micro_full then
+		micro_wait_since = nil
+	elseif not micro_wait_since then
+		micro_wait_since = os.clock()
+	end
+
 	-- A queued Honey Wreath gets the bag: don't convert it another way first.
 	const wreath_blocked = wreath_pending()
 
@@ -58829,7 +58872,8 @@ if
 		and ad.convert_allowed_instants
 		and ad.convert_allowed_instants["Micro Converter"]
 		and not ae.GetBuffInfo"Festive Blessing"
-and micro_pct >= (if ad.sprout_emergency then 95 else ad.convert_honey_at)
+and micro_full
+		and (cw_in_field or not cw_waiting(micro_wait_since))
 		and ((v.Eggs["Micro-Converter"] or v.Eggs.MicroConverter or 0) > 0)
 		and (not w["Micro-Converter"] or s - w["Micro-Converter"] > 5)
 	then
@@ -59461,6 +59505,7 @@ const aj, ak = ac.Root, ac.Humanoid
 
 const am = os.clock()
 	local an = 0
+	local slide_dt = 0
 
 while true do
 		if ae.Cancelled or ae.Cancelled2 or not af[ag] then
@@ -59476,8 +59521,18 @@ if c < ah then
 			break
 		end
 
+		-- Speed-aware arrival (see WalkTo): avoid overshooting at high speed.
+		const slide_step = ak.WalkSpeed * slide_dt
+		const slide_reach = math.max(math.sqrt(ah), slide_step * 1.2)
+
+if c < slide_reach * slide_reach or c < slide_step * slide_step then
+			ak:Move(Vector3.zero, false)
+			break
+		end
+
 ak:Move(Vector3.new(ap, 0, b).Unit, false)
 		const d = ad.PreRender:Wait()
+		slide_dt = d
 
 const e = aj.Position
 		const f = e - al
