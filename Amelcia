@@ -63738,6 +63738,16 @@ if type(af) == "table" then
 		pcall(ae.Set, ag, ah, true)
 	end
 	pcall(ae.SaveConfig, true)
+	-- Hot reload restores config values silently; apply the saved UI color as a fresh start does.
+	const restored_color = ae.State.color
+	if type(restored_color) == "string" then
+		const valid, color = pcall(Color3.fromHex, restored_color)
+		if valid then
+			pcall(function()
+				a.aI().SetMainColor(color)
+			end)
+		end
+	end
 else
 a.aL()
 .LoadPlayerConfig(a.aM()
