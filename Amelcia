@@ -2609,6 +2609,15 @@ const function t()
 	local v = 0
 
 while true do
+		-- An unloaded instance must not create or change a gyro after reloading.
+		if not d.Active then
+			if d.Gyro then
+				d.Gyro:Destroy()
+				d.Gyro = nil
+			end
+			return
+		end
+
 		if d.Status == "farm" and not d.Paused then
 			const w = math.clamp(e.face_fps or 25, 5, 60)
 			task.wait(1 / w)
@@ -2817,7 +2826,16 @@ if e.face_method ~= "BodyGyro" then
 
 if e.face_method == "BodyGyro" then
 				local aa = d.Gyro
-				if not aa or not aa.Parent then
+				if not aa or aa.Parent ~= A then
+					if aa then
+						aa:Destroy()
+						d.Gyro = nil
+					end
+					for _, oldGyro in A:GetChildren() do
+						if oldGyro:IsA"BodyGyro" then
+							oldGyro:Destroy()
+						end
+					end
 					j(false)
 					aa = Instance.new"BodyGyro"
 d.Gyro = aa
@@ -50066,6 +50084,19 @@ if I then
 			ac.Gyro = nil
 		end
 
+if a.h().State.face_method == "BodyGyro" then
+			if J then
+				for _, leftoverGyro in J:GetChildren() do
+					if leftoverGyro:IsA"BodyGyro" then
+						leftoverGyro:Destroy()
+					end
+				end
+			end
+			if ac.Humanoid then
+				ac.Humanoid.AutoRotate = true
+			end
+		end
+
 for K in aj do
 			pcall(restorefunction, K)
 			aj[K] = nil
@@ -63772,6 +63803,27 @@ const ai = a.bX()
 ai()
 a.b4()
 a.ds()
+
+-- Hot reload restores settings without running their change actions.
+-- Restart facing and the balloon/bloom tracking that facing depends on.
+if type(af) == "table" then
+	local ok, err = pcall(function()
+		const cfg = a.h().State
+		if cfg.face_balloons or cfg.face_gballoons then
+			a.K()()
+		end
+		if cfg.face_blooms then
+			a.R()()
+		end
+		if cfg.face_balloons or cfg.face_gballoons or cfg.face_bubbles or cfg.face_gbubbles
+			or cfg.face_blooms or cfg.face_center or cfg.face_direction or cfg.face_fires then
+			a.I()(true)
+		end
+	end)
+	if not ok then
+		warn("[Atlas] Failed to restart facing after hot reload: " .. tostring(err))
+	end
+end
 a.aw().Start()
 
 pcall(a.dt(), ah)
