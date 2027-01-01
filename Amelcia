@@ -46184,7 +46184,7 @@ ab.Switch("Instant Convert", "convert_instant", false),
 				"Ticket Converters",
 				"Whirligig",
 			}, nil, { Multiple = true, Width = 250, ShowIf = { Id = "convert_instant" } }),
-			ab.Slider("Keep Minimum Whirligigs", "convert_whirligig_reserve", 0, 250, 0, {
+			ab.Slider("Keep Minimum Whirligigs", "convert_whirligig_reserve", 0, 100, 0, {
 				Indent = true,
 				Step = 1,
 				ShowIf = { Id = "convert_instant" },
@@ -58986,7 +58986,7 @@ const l = workspace:GetServerTimeNow()
 
 if (not m or l - m > 180) and (j - k.Position).Magnitude > 9 then
 		-- Keep the configured reserve of Whirligigs. 0 keeps the original behavior.
-		const reserve = ad.convert_whirligig_reserve or 0
+		const reserve = math.min(ad.convert_whirligig_reserve or 0, 100)
 		if reserve > 0 then
 			const cache = af()
 			const eggs = cache and cache.Eggs
