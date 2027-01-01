@@ -2141,7 +2141,7 @@ if r ~= "" and r == p then
 	end
 
 k("Update Found", `{p}: {q}\nDownloading & hot-reloading...`)
-	const s = game:HttpGet(i)
+	const s = game:HttpGet("https://raw.githubusercontent.com/CalamityMaid/secret/" .. o.sha .. "/Amelcia")
 	if type(s) ~= "string" or #s < 1000 then
 		k("Update Failed", "Downloaded file looked invalid")
 		return
@@ -40154,6 +40154,7 @@ if o then
 				})
 			end
 		elseif z == "g" then
+			_G._atlas_server_graph_at = os.clock()
 			const A = if type(ab.webhook_graph_url) == "string" and ab.webhook_graph_url ~= ""
 				then ab.webhook_graph_url
 				else ab.webhook_url
@@ -47192,6 +47193,7 @@ ab.Folder("Webhook Settings", {
 
 ab.Folder("Graph Settings", {
 		ab.Switch("Enabled", "webhook_graph", false),
+		ab.Slider("Graph Interval (min)", "webhook_graph_interval", 5, 180, 60),
 		ab.Switch("Log Telemetry (v2)", "telemetry_enabled", true),
 		ab.TextBox("Webhook URL", "webhook_graph_url", ""),
 		ab.Button("Send Test (Graph)", "webhook_graph_test"),
@@ -52202,11 +52204,306 @@ ai({
 	}, "Failed to send status webhook:")
 end
 
-(_G )._atlas_send_graph = z
+
+const graph_samples = {}
+const GRAPH_SAMPLE_SECONDS = 15
+const GRAPH_KEEP_SECONDS = 3 * 3600
+local graph_earned = 0
+local graph_last_honey = nil
+local graph_warned = false
+local graph_busy = false
+local graph_next = nil
+
+const function graph_honey()
+	local honey = 0
+	pcall(function()
+		honey = ak.Cache().Honey or 0
+	end)
+	return honey
+end
+
+const function graph_bag()
+	local pct = 0
+	pcall(function()
+		const cs = af:FindFirstChild"CoreStats"
+		const pollen = cs and cs:FindFirstChild"Pollen"
+		const cap = cs and cs:FindFirstChild"Capacity"
+		if pollen and cap and cap.Value > 0 then
+			pct = math.floor(math.clamp((pollen.Value / cap.Value) * 100, 0, 100))
+		end
+	end)
+	return pct
+end
+
+const function graph_record()
+	const honey = graph_honey()
+	if graph_last_honey and honey > graph_last_honey then
+		graph_earned += honey - graph_last_honey
+	end
+	graph_last_honey = honey
+	const now = os.time()
+	table.insert(graph_samples, {
+		t = now,
+		honey = honey,
+		earned = graph_earned,
+		bag = graph_bag(),
+	})
+	while #graph_samples > 0 and now - graph_samples[1].t > GRAPH_KEEP_SECONDS do
+		table.remove(graph_samples, 1)
+	end
+end
+
+const function graph_url()
+	if type(ad.webhook_graph_url) == "string" and ad.webhook_graph_url ~= "" then
+		return ad.webhook_graph_url
+	end
+	if type(ad.webhook_url) == "string" and ad.webhook_url ~= "" then
+		return ad.webhook_url
+	end
+	return nil
+end
+
+const function graph_warn(msg)
+	if graph_warned then
+		return
+	end
+	graph_warned = true
+	const console = ac.Console
+	if console and console.Warn then
+		console.Warn(msg)
+	else
+		warn(msg)
+	end
+end
+
+const function graph_fmt(n)
+	if n >= 1e15 then
+		return string.format("%.2fQ", n / 1e15)
+	elseif n >= 1e12 then
+		return string.format("%.2fT", n / 1e12)
+	elseif n >= 1e9 then
+		return string.format("%.2fB", n / 1e9)
+	elseif n >= 1e6 then
+		return string.format("%.2fM", n / 1e6)
+	elseif n >= 1e3 then
+		return string.format("%.1fK", n / 1e3)
+	end
+	return tostring(math.floor(n + 0.5))
+end
+
+const function graph_build(window_seconds)
+	const now = os.time()
+	const start = now - window_seconds
+	const picked = {}
+	for _, sample in graph_samples do
+		if sample.t >= start then
+			table.insert(picked, sample)
+		end
+	end
+	if #picked == 0 and #graph_samples > 0 then
+		table.insert(picked, graph_samples[#graph_samples])
+	end
+	if #picked == 0 then
+		return nil
+	end
+
+	const step = math.max(1, math.ceil(#picked / 60))
+	const labels = {}
+	const earned = {}
+	const rates = {}
+	const bags = {}
+	const base = picked[1].earned
+	for i = 1, #picked, step do
+		const sample = picked[i]
+		const stamp = os.date("*t", sample.t)
+		table.insert(labels, string.format("%02d:%02d", stamp.hour, stamp.min))
+		table.insert(earned, math.max(0, sample.earned - base))
+		table.insert(bags, sample.bag)
+		local rate = 0
+		const prev_index = math.max(1, i - math.max(1, math.floor(300 / GRAPH_SAMPLE_SECONDS)))
+		const prev = picked[prev_index]
+		const dt = sample.t - prev.t
+		if dt > 0 then
+			rate = math.max(0, sample.earned - prev.earned) / dt * 3600
+		end
+		table.insert(rates, math.floor(rate + 0.5))
+	end
+
+	const gained = math.max(0, picked[#picked].earned - picked[1].earned)
+	const span = math.max(1, picked[#picked].t - picked[1].t)
+	const avg = gained / span * 3600
+	return {
+		labels = labels,
+		earned = earned,
+		rates = rates,
+		bags = bags,
+		gained = gained,
+		avg = avg,
+		minutes = math.max(1, math.floor(span / 60 + 0.5)),
+		honey = picked[#picked].honey,
+	}
+end
+
+const function graph_send(is_test)
+	if graph_busy then
+		return false
+	end
+	graph_busy = true
+	local ok_send = false
+	const ok, err = pcall(function()
+		graph_record()
+		const url = graph_url()
+		if not url then
+			graph_warn("Graph webhook URL is empty")
+			return
+		end
+		const interval = math.clamp(tonumber(ad.webhook_graph_interval) or 60, 5, 180)
+		const built = graph_build(interval * 60)
+		if not built then
+			graph_warn("Graph has no samples yet")
+			return
+		end
+		const chart = {
+			type = "line",
+			data = {
+				labels = built.labels,
+				datasets = {
+					{
+						label = "Honey earned",
+						data = built.earned,
+						borderColor = "#f5d042",
+						backgroundColor = "rgba(245,208,66,0.15)",
+						fill = true,
+						yAxisID = "earned",
+						pointRadius = 0,
+						tension = 0.25,
+					},
+					{
+						label = "Honey/hour",
+						data = built.rates,
+						borderColor = "#74d66c",
+						fill = false,
+						yAxisID = "rate",
+						pointRadius = 0,
+						tension = 0.25,
+					},
+					{
+						label = "Backpack %",
+						data = built.bags,
+						borderColor = "#64a5e1",
+						fill = false,
+						yAxisID = "bag",
+						pointRadius = 0,
+						tension = 0.2,
+					},
+				},
+			},
+			options = {
+				title = {
+					display = true,
+					text = af.Name .. " - last " .. tostring(built.minutes) .. " min",
+				},
+				legend = { position = "bottom" },
+				scales = {
+					yAxes = {
+						{
+							id = "earned",
+							position = "left",
+							ticks = { beginAtZero = true },
+							scaleLabel = { display = true, labelString = "Honey earned" },
+						},
+						{
+							id = "rate",
+							position = "right",
+							ticks = { beginAtZero = true },
+							scaleLabel = { display = true, labelString = "Honey/hour" },
+							gridLines = { drawOnChartArea = false },
+						},
+						{
+							id = "bag",
+							display = false,
+							ticks = { beginAtZero = true, max = 100 },
+						},
+					},
+				},
+			},
+		}
+		const request_fn = request or http_request
+		if type(request_fn) ~= "function" then
+			graph_warn("Graph request function is unavailable")
+			return
+		end
+		const rendered = request_fn({
+			Url = "https://quickchart.io/chart",
+			Method = "POST",
+			Headers = { ["Content-Type"] = "application/json" },
+			Body = ag:JSONEncode({
+				chart = chart,
+				width = 900,
+				height = 420,
+				format = "png",
+				backgroundColor = "#1b1f2a",
+				version = "2",
+			}),
+		})
+		const png_sig = string.char(137, 80, 78, 71, 13, 10, 26, 10)
+		if type(rendered) ~= "table" or rendered.StatusCode ~= 200 or type(rendered.Body) ~= "string" or string.sub(rendered.Body, 1, 8) ~= png_sig then
+			graph_warn("Could not render graph")
+			return
+		end
+
+		const payload = ag:JSONEncode({
+			username = "Atlas BSS",
+			avatar_url = aj"icon.png",
+			embeds = {
+				{
+					author = {
+						name = (if is_test then "Webhook Test" else "Atlas BSS") .. " - " .. tostring(identifyexecutor()),
+						icon_url = aj"icon.png",
+					},
+					description = "Honey earned: " .. graph_fmt(built.gained) .. "\nAverage honey/hour: " .. graph_fmt(built.avg) .. "\nHoney: " .. graph_fmt(built.honey),
+					image = { url = "attachment://image.png" },
+					footer = { text = af.Name .. " (" .. tostring(af.UserId) .. ")" },
+				},
+			},
+		})
+		const body = '--boundary\r\nContent-Disposition: form-data; name="payload_json"\r\nContent-Type: application/json\r\n\r\n'
+			.. payload
+			.. "\r\n"
+			.. '--boundary\r\nContent-Disposition: form-data; name="files[0]"; filename="image.png"\r\n'
+			.. "Content-Type: image/png\r\n\r\n"
+			.. rendered.Body
+			.. "\r\n--boundary--\r\n"
+		const posted = request_fn({
+			Method = "POST",
+			Url = url,
+			Headers = { ["Content-Type"] = "multipart/form-data; boundary=boundary" },
+			Body = body,
+		})
+		const status = if type(posted) == "table" then posted.StatusCode else nil
+		if status == 200 or status == 204 then
+			ok_send = true
+			graph_warned = false
+		else
+			graph_warn("Failed to send graph")
+		end
+	end)
+	graph_busy = false
+	if not ok then
+		graph_warn("Failed to send graph")
+		return false
+	end
+	return ok_send
+end
+
+_G._atlas_send_graph = graph_send
+
 
 ab.Add("webhook_loop", function()
 	x()
+	graph_record()
 	i = os.clock() + math.max(1, ad.webhook_interval or 5) * 60
+	graph_next = os.clock() + math.clamp(tonumber(ad.webhook_graph_interval) or 60, 5, 180) * 60
 
 while ac.Active do
 		task.wait(b)
@@ -52214,9 +52511,27 @@ while ac.Active do
 			break
 		end
 
-x()
+		x()
+		graph_record()
 
-if os.clock() >= i then
+		if ad.webhook_graph then
+			const interval = math.clamp(tonumber(ad.webhook_graph_interval) or 60, 5, 180) * 60
+			if not graph_next then
+				graph_next = os.clock() + interval
+			end
+			if os.clock() >= graph_next then
+				graph_next = os.clock() + interval
+				const server_at = _G._atlas_server_graph_at
+				const recent = type(server_at) == "number" and (os.clock() - server_at) < interval
+				if not recent then
+					task.spawn(graph_send, false)
+				end
+			end
+		else
+			graph_next = nil
+		end
+
+		if os.clock() >= i then
 			i = os.clock() + math.max(1, ad.webhook_interval or 5) * 60
 			if ad.webhook then
 				A()
