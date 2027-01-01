@@ -47278,6 +47278,11 @@ return ab.Tab("Settings", ac.SettingsIcon, {
 		ab.Switch("Bear Mass", "bear_mass_fix", false, {
 			Tooltip = "Raises your character's mass to match a real Bear Morph, which reverses and stops faster. Off by default. Does not change WalkSpeed, and turns itself off while a real Bear Morph is active.",
 		}),
+		ab.Slider("Bear Mass (x)", "bear_mass_multiplier", 1, 6, 6, {
+			Step = 0.25,
+			Indent = true,
+			Tooltip = "Multiplies your original character mass when Bear Mass is on. Applies live. 1x = original mass. 6x = default, the same mass as a real Bear Morph.",
+		}),
 		ab.Switch("Use Red Cannon", "cannon", false),
 		ab.Switch("Use Jump Shortcuts", "jump_shortcuts", false),
 		ab.Switch("Use Glider", "glider", false),
@@ -63921,12 +63926,13 @@ do
 end
 
 -- Bear Mass: optional. Raises the existing root part's density so assembly mass
--- matches a real Bear Morph (~28.89). Does not change WalkSpeed or replace the character.
+-- matches the selected multiple of the original mass. Does not change WalkSpeed or replace the character.
 do
 	local player = game:GetService("Players").LocalPlayer
 	local run = game:GetService("RunService")
 	local config = a.h().State
 	local TARGET_MASS = 28.89
+	local DEFAULT_MULTIPLIER = 6
 	local saved = nil
 	local alive = true
 
@@ -63954,38 +63960,58 @@ do
 			restore()
 			return
 		end
+
+		local multiplier = config.bear_mass_multiplier
+		if type(multiplier) ~= "number" or multiplier ~= multiplier then
+			multiplier = DEFAULT_MULTIPLIER
+		end
+		multiplier = math.clamp(math.floor(multiplier / 0.25 + 0.5) * 0.25, 1, 6)
+		if multiplier <= 1 then
+			restore()
+			return
+		end
+
 		if saved and saved.part ~= root then
 			restore()
 		end
 		if not saved then
-			saved = { part = root, props = root.CustomPhysicalProperties }
+			-- Keep the effective original properties even when CustomPhysicalProperties is nil.
+			saved = {
+				part = root,
+				props = root.CustomPhysicalProperties,
+				base = root.CurrentPhysicalProperties,
+			}
 		end
 
-		local base = saved.props or root.CurrentPhysicalProperties
+		local base = saved.base
 		local volume = root.Size.X * root.Size.Y * root.Size.Z
 		if volume <= 0 then return end
 		local baseRootMass = base.Density * volume
 		local baseAssembly = root.AssemblyMass - root.Mass + baseRootMass
-		local extra = TARGET_MASS - baseAssembly
+		local target = if multiplier == DEFAULT_MULTIPLIER then TARGET_MASS else baseAssembly * multiplier
+		local extra = target - baseAssembly
 		if extra <= 0.2 then
 			if root.CustomPhysicalProperties ~= saved.props then
 				root.CustomPhysicalProperties = saved.props
 			end
 			return
 		end
-		local density = base.Density + extra / volume
+		local density = math.clamp(base.Density + extra / volume, 0.0001, 100)
 		local current = root.CustomPhysicalProperties
-		if current and math.abs(current.Density - density) < 0.02 and math.abs(root.AssemblyMass - TARGET_MASS) < 0.6 then
+		if current and math.abs(current.Density - density) < 0.02 and math.abs(root.AssemblyMass - target) < 0.6 then
 			return
 		end
 		root.CustomPhysicalProperties = PhysicalProperties.new(density, base.Friction, base.Elasticity, base.FrictionWeight, base.ElasticityWeight)
 	end
 
 	local acc = 0
+	local lastMultiplier = config.bear_mass_multiplier
 	local conn = run.Heartbeat:Connect(function(dt)
 		acc += dt
-		if acc < 0.2 then return end
+		local currentMultiplier = config.bear_mass_multiplier
+		if acc < 0.2 and currentMultiplier == lastMultiplier then return end
 		acc = 0
+		lastMultiplier = currentMultiplier
 		local ok, err = pcall(apply)
 		if not ok then
 			alive = false
