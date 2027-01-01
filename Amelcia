@@ -2170,6 +2170,7 @@ local v= {}
 		end
 	end
 	(_G )._atlas_hot_config = v;
+	(_G)._atlas_hot_active_config = e.ActiveConfig;
 	(_G )._atlas_loaded_sha = p
 if isfolder and makefolder then
 	pcall(function()
@@ -41986,7 +41987,17 @@ return false, `{B}\n{D}`
 return A, if A then nil else `Failed to delete config file: {B}`
 end
 
+const function remember(name)
+	if type(name) ~= "string" or name == "" then
+		return false, "Invalid config name"
+	end
+	const next_map = table.clone(i)
+	next_map[h] = { name, d.Name }
+	return n(next_map)
+end
+
 return {
+	Remember = remember,
 	GetMap = m,
 	Add = p,
 	Delete = q,
@@ -42130,11 +42141,13 @@ const u, v = l(t)
 const w, x = p(s, t)
 	if not w then return false, x end
 
-const y, z = c.Redirect(s, t)
-	if not y then return false, z end
-
 if ab.ActiveConfig == s then
 		ab.ActiveConfig = t
+		const y, z = c.Remember(t)
+		if not y then return false, z end
+	else
+		const y, z = c.Redirect(s, t)
+		if not y then return false, z end
 	end
 
 ab.SelectedConfig = t
@@ -42146,7 +42159,15 @@ if not isfile(`atlas/{t}.json`) then
 		return false, "Config file not found"
 	end
 
-return i(t)
+const saved, save_err = i(t)
+if not saved then return false, save_err end
+if t ~= ab.ActiveConfig then
+	ab.ActiveConfig = t
+	ab.SelectedConfig = t
+	const remembered, remember_err = c.Remember(t)
+	if not remembered then return false, remember_err end
+end
+return true, nil
 end
 
 const function t(u, v)
@@ -42331,6 +42352,14 @@ end, {
 i("config_duplicate", "Config Duplicated", function()
 	return f.DuplicateConfig(ab.SelectedConfig)
 end, { CloseDropdown = "config_select" })
+
+i("config_save_active", "Config Saved", function()
+	return b.SaveConfig(true)
+end, {
+	Message = function()
+		return `Saved config: {ab.ActiveConfig}`
+	end,
+})
 
 i("config_save", "Config Saved", function()
 	return f.SaveToConfig(ab.SelectedConfig)
@@ -47456,6 +47485,7 @@ return ab.Tab("Config", "rbxassetid://10747372167", {
 		ab.Dropdown("Select config", "config_select", nil, nil, { Values = ae.ListConfigs }),
 		ab.Button("Load config", "config_load"),
 		ab.Button("Duplicate config", "config_duplicate"),
+		ab.Button("Save Config", "config_save_active"),
 		ab.Button("Save to config", "config_save", {
 			Confirm = function()
 				return `Press again to save to {ac.SelectedConfig}`
@@ -64157,6 +64187,25 @@ if type(af) == "table" then
 	(_G )._atlas_hot_config = nil
 	for ag, ah in af do
 		pcall(ae.Set, ag, ah, true)
+	end
+	local hot_name = (_G)._atlas_hot_active_config;
+	(_G)._atlas_hot_active_config = nil;
+	if type(hot_name) ~= "string" or hot_name == "" or not isfile(`atlas/{hot_name}.json`) then
+		hot_name = nil
+		local ok_map, map = pcall(function()
+			return game:GetService("HttpService"):JSONDecode(readfile("atlas/_autoload.json"))
+		end)
+		if ok_map and type(map) == "table" then
+			local entry = map[tostring(ab.UserId)]
+			if type(entry) == "table" and type(entry[1]) == "string" and entry[1] ~= "" and isfile(`atlas/{entry[1]}.json`) then
+				hot_name = entry[1]
+			end
+		end
+	end
+	if type(hot_name) == "string" then
+		local runtime = a.f()
+		runtime.ActiveConfig = hot_name
+		runtime.SelectedConfig = hot_name
 	end
 	pcall(ae.SaveConfig, true)
 	-- Hot reload restores config values silently; apply the saved UI color as a fresh start does.
