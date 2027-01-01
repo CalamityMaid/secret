@@ -46150,6 +46150,15 @@ ab.Folder("Coconuts & Showers", {
 			ab.Switch("Change Field (Alt)", "combo_field", false, { Indent = true }),
 			ab.Slider("Maximum Combo Amount", "combo_amount", 1, 100, 100),
 			ab.Label"Set this to 100 to always farm",
+			ab.Switch("Smart Coconut Combo", "smart_coco", false, {
+				Indent = true,
+				Tooltip = "Only go for a Combo Coconut if its displayed stacks are at least the threshold above your active Coconut Combo buff. With no active buff, the coconut must show at least the threshold.",
+			}),
+			ab.Slider("Smart Combo Difference", "smart_coco_diff", 1, 100, 5, {
+				Indent = true,
+				ShowIf = { Id = "smart_coco" },
+				Tooltip = "Minimum stacks a Combo Coconut must add over your active Coconut Combo buff.",
+			}),
 
 ab.Switch("Farm Coconuts", "coconuts", true),
 			ab.Switch("Farm Showers", "showers", true),
@@ -59912,6 +59921,25 @@ const ah = a.d()
 .GetBuffInfo
 const ai = a.cW()
 
+const function smart_coco_worth(points)
+	if not ad.smart_coco then
+		return true
+	end
+	if type(points) ~= "number" then
+		return true
+	end
+	local threshold = ad.smart_coco_diff
+	if type(threshold) ~= "number" or threshold ~= threshold then
+		threshold = 5
+	end
+	local stacks = 0
+	local started, combo = ah("Coconut Combo")
+	if started then
+		stacks = if type(combo) == "number" then combo else 1
+	end
+	return points - stacks >= threshold
+end
+
 ab.Add("combo", function(aj, ak)
 	if not next(ae) then
 		ab.EnabledTasks.combo = nil
@@ -59936,6 +59964,10 @@ const ao = os.clock()
 
 for b, c in ae do
 		if af(b, c, ae, b) ~= al then
+			continue
+		end
+
+		if not smart_coco_worth(c.Points) then
 			continue
 		end
 
@@ -60007,7 +60039,7 @@ do
 
 		for pos, data in ae do
 			local field = af(pos, data, ae, pos)
-			if field and FieldAvailable(field) then
+			if field and FieldAvailable(field) and smart_coco_worth(data.Points) then
 				local dx = pos.X - position.X
 				local dz = pos.Z - position.Z
 				local distance = math.sqrt(dx * dx + dz * dz)
