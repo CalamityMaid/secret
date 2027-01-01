@@ -47193,6 +47193,7 @@ ab.Folder("Webhook Settings", {
 
 ab.Folder("Graph Settings", {
 		ab.Switch("Enabled", "webhook_graph", false),
+		ab.Switch("Simple Graph (fallback)", "webhook_graph_simple", false),
 		ab.Slider("Graph Interval (min)", "webhook_graph_interval", 5, 180, 60),
 		ab.Switch("Log Telemetry (v2)", "telemetry_enabled", true),
 		ab.TextBox("Webhook URL", "webhook_graph_url", ""),
@@ -52496,7 +52497,41 @@ const function graph_send(is_test)
 	return ok_send
 end
 
-_G._atlas_send_graph = graph_send
+const function z(A)
+if writefile then
+		if isfolder and makefolder then
+			for _, dir in { "atlas", "atlas/_telemetry", "atlas/_telemetry/v2", "atlas/_telemetry/v2/_triggers" } do
+				if not isfolder(dir) then
+					pcall(makefolder, dir)
+				end
+			end
+		end
+		const C = pcall(function()
+			writefile(
+				`atlas/_telemetry/v2/_triggers/{af.UserId}.json`,
+				ag:JSONEncode{
+					userId = tostring(af.UserId),
+					username = af.Name,
+					test = A == true,
+					ts = os.time(),
+				}
+			)
+		end)
+		if C then
+			return true
+		end
+	end
+
+return false
+end
+
+_G._atlas_send_graph = function(is_test)
+	if ad.webhook_graph_simple then
+		return graph_send(is_test)
+	end
+	return z(is_test)
+end
+
 
 
 ab.Add("webhook_loop", function()
@@ -52514,7 +52549,7 @@ while ac.Active do
 		x()
 		graph_record()
 
-		if ad.webhook_graph then
+		if ad.webhook_graph_simple then
 			const interval = math.clamp(tonumber(ad.webhook_graph_interval) or 60, 5, 180) * 60
 			if not graph_next then
 				graph_next = os.clock() + interval
