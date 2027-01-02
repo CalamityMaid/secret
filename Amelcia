@@ -63546,6 +63546,93 @@ end
 
 do
 	local settings = a.h().State
+	local buffs = a.d()
+	local next_check = 0
+	local function has_allowed(name)
+		const tbl = settings.boosters_allowed
+		if type(tbl) ~= "table" then return false end
+		if tbl[name] == true then return true end
+		for _, v in tbl do
+			if v == name then return true end
+		end
+		return false
+	end
+	local function field_blacklisted(field)
+		const tbl = settings.boosters_fields_bl
+		if type(tbl) ~= "table" then return false end
+		if tbl[field] == true then return true end
+		for _, v in tbl do
+			if v == field then return true end
+		end
+		return false
+	end
+	const _mf_prio_b = (ab.Priorities and ab.Priorities.movetofield) or 100
+	local rank_b = _mf_prio_b - 1
+	table.insert(ab.Queue, {
+		Name = "auto_boosters_glitter",
+		Priority = rank_b,
+		FN = function()
+			if not settings.boosters_enabled or not has_allowed("Glitter") or not ac.Root or not ac.FieldName then
+				return true
+			end
+			const now = os.clock()
+			if now < next_check then
+				return true
+			end
+			next_check = now + 5
+			const field = ac.FieldName
+			if field ~= settings.field or field_blacklisted(field) then
+				return true
+			end
+			const boost_name = `{field} Boost`
+			const tile = buffs.GetBuffTile and buffs.GetBuffTile(boost_name)
+			local stacks, rem = 0, 0
+			if tile then
+				stacks = tonumber(tile.Combo) or 1
+				if type(tile.TimerDur) == "number" and type(tile.TimerStart) == "number" then
+					rem = tile.TimerDur - (workspace:GetServerTimeNow() - tile.TimerStart)
+				else
+					rem = 900
+				end
+			end
+			if settings.boosters_required and stacks <= 0 then
+				return true
+			end
+			const wanted = math.clamp(tonumber(settings.boosters_wanted) or 1, 1, 4)
+			const need_glitter = if stacks <= 0
+				then true
+				elseif stacks < wanted and rem <= 90 then true
+				elseif rem > 0 and rem <= 90 then true
+				else false
+			if not need_glitter then
+				return true
+			end
+			const ok_c, cache = pcall(buffs.Cache)
+			const glitter_count = if ok_c and cache and cache.Eggs then (cache.Eggs.Glitter or 0) else 0
+			if glitter_count <= 0 then
+				next_check = now + 30
+				return true
+			end
+			next_check = now + 20
+			const ok = pcall(function()
+				buffs.Event.PlayerActivesCommand{ Name = "Glitter" }
+			end)
+			if ok and ac.Notify then
+				ac.Notify("Field Boosts", `Used Glitter in {field}`)
+			end
+			return true
+		end,
+		SkipConditions = { "NoField" },
+	})
+	ab.Priorities.auto_boosters_glitter = rank_b
+	ab.EnabledTasks.auto_boosters_glitter = true
+	table.sort(ab.Queue, function(x1, x2)
+		return (x1.Priority or 0) < (x2.Priority or 0)
+	end)
+end
+
+do
+	local settings = a.h().State
 	local next_scan = 0
 	local next_esp = 0
 	local sp_esp = {}
