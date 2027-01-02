@@ -60191,7 +60191,7 @@ const function collect_festive_while_converting()
 		for id, token in festive do
 			if token.End <= now then
 				festive[id] = nil
-			elseif not token.Attempted then
+			elseif not token.Attempted or (now - token.AttemptedAt >= 1.5) then
 				local pos = token.Pos
 				local hx, hz = pos.X - home.X, pos.Z - home.Z
 				if hx * hx + hz * hz <= 100 * 100 and math.abs(pos.Y - home.Y) <= 20 then
@@ -60212,6 +60212,7 @@ const function collect_festive_while_converting()
 
 		local token = festive[target]
 		token.Attempted = true
+		token.AttemptedAt = now
 		local deadline = math.min(token.End, os.clock() + 4, started + 8)
 		local arrived = nil
 		moved = true
@@ -60359,7 +60360,7 @@ end
 
 b(function()
 			return not ao.Cancelled
-		end, 1)
+		end, if ad.convert_festive_gift then 0.25 else 1)
 	end
 
 b(function()
