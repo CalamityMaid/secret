@@ -63803,18 +63803,14 @@ do
 			const ok_c, cache = pcall(buffs.Cache)
 			const boost_name = `{field} Boost`
 			const tile = buffs.GetBuffTile and buffs.GetBuffTile(boost_name)
-			local stacks, rem = 0, 0
+			local stacks = 0
 			if tile then
 				stacks = tonumber(tile.Combo) or 1
-				if type(tile.TimerDur) == "number" and type(tile.TimerStart) == "number" then
-					rem = tile.TimerDur - (workspace:GetServerTimeNow() - tile.TimerStart)
-				else
-					rem = 900
-				end
 			end
 			const wanted = math.clamp(tonumber(settings.boosters_wanted) or 1, 1, 4)
 
-			-- 1. If we don't have a boost yet (or below wanted), try allowed Field Boosters first.
+			-- Queue task only handles physical Field Booster toys (requires walking).
+			-- Field Dice & Glitter run silently in the background watcher so movement never stops.
 			if stacks < wanted then
 				for _, bname in { "Blue Field Booster", "Red Field Booster", "Field Booster" } do
 					if has_allowed(bname) then
@@ -63859,72 +63855,6 @@ do
 				end
 			end
 
-			-- 2. Glitter chain:
-			--    a) If Glitter is ready and (0x boost, or <=90s left, or < wanted), pop Glitter FIRST
-			--       and record last_glitter_at so we wait 10s before rolling Field Dice (builds 2x -> 3x!).
-			const now_s = workspace:GetServerTimeNow()
-			const last_srv = ok_c and cache and cache.PlayerActiveTimes and cache.PlayerActiveTimes.Glitter
-			const glitter_cd_ready = (not last_srv or (now_s - last_srv) >= 905)
-				and (last_glitter_at == 0 or (now - last_glitter_at) >= 905)
-			const glitter_count = if ok_c and cache and cache.Eggs then (cache.Eggs.Glitter or 0) else 0
-			if ac.FieldName == field and has_allowed("Glitter") and glitter_cd_ready and glitter_count > 0 then
-				const glitter_ok = if settings.boosters_required
-					then (stacks > 0 and ((rem > 0 and rem <= 90) or stacks < wanted))
-					else (stacks == 0 or (rem > 0 and rem <= 90) or stacks < wanted)
-				if glitter_ok then
-					last_glitter_at = now
-					glitter_chain_active = true
-					next_check = now + 10
-					const ok = pcall(function()
-						buffs.Event.PlayerActivesCommand{ Name = "Glitter" }
-					end)
-					if ok and ac.Notify then
-						ac.Notify("Field Boosts", `Used Glitter in {field} — waiting 10s before Field Dice`)
-					end
-					return true
-				end
-			end
-
-			-- 3. Field Dice: after waiting 10s post-Glitter, roll every 3s until target field gains +1x.
-			--    Never roll away a hit on the target field (if stacks increased since last dice roll, lock off immediately).
-			if pre_dice_stacks ~= nil and stacks > pre_dice_stacks then
-				glitter_chain_active = false
-				pre_dice_stacks = nil
-			end
-			if stacks >= 2 then
-				glitter_chain_active = false
-				pre_dice_stacks = nil
-			end
-			const dice_allowed_state = (stacks == 0) or (glitter_chain_active and stacks == 1)
-			const post_glitter_waited = (last_glitter_at == 0) or ((now - last_glitter_at) >= 10)
-			if ac.FieldName == field and has_allowed("Field Dice") and dice_allowed_state and post_glitter_waited then
-				if (now - last_dice_at) >= 3 then
-					const dice_count = if ok_c and cache and cache.Eggs then (cache.Eggs.FieldDice or 0) else 0
-					if dice_count > 0 then
-						pre_dice_stacks = stacks
-						last_dice_at = now
-						next_check = now + 2.5
-						const ok = pcall(function()
-							buffs.Event.PlayerActivesCommand{ Name = "Field Dice" }
-						end)
-						if ok then
-							task.wait(0.8)
-							const post_tile = buffs.GetBuffTile and buffs.GetBuffTile(boost_name)
-							const post_stacks = if post_tile then (tonumber(post_tile.Combo) or 1) else 0
-							if post_stacks > stacks then
-								-- Hit target field! Lock chain off immediately so we never roll it away.
-								glitter_chain_active = false
-								pre_dice_stacks = nil
-							end
-						end
-						if ok and ac.Notify then
-							ac.Notify("Field Boosts", `Rolled Field Dice ({stacks}/{wanted})`)
-						end
-						return true
-					end
-				end
-			end
-
 			return true
 		end,
 		SkipConditions = { "NoField" },
@@ -63937,8 +63867,10 @@ do
 
 	task.spawn(function()
 		while ac.Active do
-			if settings.boosters_enabled and os.clock() >= next_check and not ac.Paused and settings.field and not field_blacklisted(settings.field) then
-				const tile = buffs.GetBuffTile and buffs.GetBuffTile(`{settings.field} Boost`)
+			if settings.boosters_enabled and not ac.Paused and settings.field and not field_blacklisted(settings.field) then
+				const field = settings.field
+				const boost_name = `{field} Boost`
+				const tile = buffs.GetBuffTile and buffs.GetBuffTile(boost_name)
 				local stacks, rem = 0, 0
 				if tile then
 					stacks = tonumber(tile.Combo) or 1
@@ -63952,35 +63884,72 @@ do
 				const now_c = os.clock()
 				const now_s = workspace:GetServerTimeNow()
 				const ok_c, cache = pcall(buffs.Cache)
-				const last_srv = ok_c and cache and cache.PlayerActiveTimes and cache.PlayerActiveTimes.Glitter
-				const glitter_ready = has_allowed("Glitter")
-					and (not last_srv or (now_s - last_srv) >= 905)
-					and (last_glitter_at == 0 or (now_c - last_glitter_at) >= 905)
-					and (if ok_c and cache and cache.Eggs then (cache.Eggs.Glitter or 0) else 0) > 0
-				const dice_ready = has_allowed("Field Dice")
-					and (stacks == 0 or (glitter_chain_active and stacks == 1))
-					and (last_glitter_at == 0 or (now_c - last_glitter_at) >= 10)
-					and (now_c - last_dice_at) >= 3
-					and (if ok_c and cache and cache.Eggs then (cache.Eggs.FieldDice or 0) else 0) > 0
-				local need = false
-				if stacks < wanted then
+
+				-- Only interrupt gather for physical Field Booster toys.
+				if stacks < wanted and now_c >= next_check then
 					for _, bname in { "Blue Field Booster", "Red Field Booster", "Field Booster" } do
 						if has_allowed(bname) and toy_ready(bname, ok_c and cache or nil) then
-							need = true
+							pcall(ab.CancelTask1, "auto_boosters_glitter")
+							pcall(ab.CancelTask2, "auto_boosters_glitter")
 							break
 						end
 					end
-					if not need and ac.FieldName == settings.field and (dice_ready or glitter_ready) then
-						if not settings.boosters_required or stacks > 0 then
-							need = true
+				end
+
+				-- Silent Glitter & Field Dice (never stops movement or cancels gather).
+				if ac.FieldName == field then
+					const last_srv = ok_c and cache and cache.PlayerActiveTimes and cache.PlayerActiveTimes.Glitter
+					const glitter_cd_ready = (not last_srv or (now_s - last_srv) >= 905)
+						and (last_glitter_at == 0 or (now_c - last_glitter_at) >= 905)
+					const glitter_count = if ok_c and cache and cache.Eggs then (cache.Eggs.Glitter or 0) else 0
+					if has_allowed("Glitter") and glitter_cd_ready and glitter_count > 0 then
+						const glitter_ok = if settings.boosters_required
+							then (stacks > 0 and ((rem > 0 and rem <= 90) or stacks < wanted))
+							else (stacks == 0 or (rem > 0 and rem <= 90) or stacks < wanted)
+						if glitter_ok then
+							last_glitter_at = now_c
+							glitter_chain_active = true
+							const ok = pcall(function()
+								buffs.Event.PlayerActivesCommand{ Name = "Glitter" }
+							end)
+							if ok and ac.Notify then
+								ac.Notify("Field Boosts", `Used Glitter in {field} — waiting 10s before Field Dice`)
+							end
 						end
 					end
-				elseif rem > 0 and rem <= 90 and ac.FieldName == settings.field and glitter_ready then
-					need = true
-				end
-				if need then
-					pcall(ab.CancelTask1, "auto_boosters_glitter")
-					pcall(ab.CancelTask2, "auto_boosters_glitter")
+
+					if pre_dice_stacks ~= nil and stacks > pre_dice_stacks then
+						glitter_chain_active = false
+						pre_dice_stacks = nil
+					end
+					if stacks >= 2 then
+						glitter_chain_active = false
+						pre_dice_stacks = nil
+					end
+					const dice_allowed_state = (stacks == 0) or (glitter_chain_active and stacks == 1)
+					const post_glitter_waited = (last_glitter_at == 0) or ((now_c - last_glitter_at) >= 10)
+					if has_allowed("Field Dice") and dice_allowed_state and post_glitter_waited and (now_c - last_dice_at) >= 3 then
+						const dice_count = if ok_c and cache and cache.Eggs then (cache.Eggs.FieldDice or 0) else 0
+						if dice_count > 0 then
+							pre_dice_stacks = stacks
+							last_dice_at = now_c
+							const ok = pcall(function()
+								buffs.Event.PlayerActivesCommand{ Name = "Field Dice" }
+							end)
+							if ok then
+								task.wait(0.8)
+								const post_tile = buffs.GetBuffTile and buffs.GetBuffTile(boost_name)
+								const post_stacks = if post_tile then (tonumber(post_tile.Combo) or 1) else 0
+								if post_stacks > stacks then
+									glitter_chain_active = false
+									pre_dice_stacks = nil
+								end
+								if ac.Notify then
+									ac.Notify("Field Boosts", `Rolled Field Dice ({stacks}/{wanted})`)
+								end
+							end
+						end
+					end
 				end
 			end
 			task.wait(2)
