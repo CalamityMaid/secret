@@ -63562,11 +63562,18 @@ do
 		const toys = workspace:FindFirstChild"Toys"
 		const machine = toys and toys:FindFirstChild"Sticker Stack"
 		const plat = machine and (machine:FindFirstChild"Platform" or machine:FindFirstChildWhichIsA("BasePart", true))
-		if plat and (ac.Root.Position - plat.Position).Magnitude > 18 then
-			a.av().Move(plat.Position, "Sticker Stack")
-			next_check = os.clock() + 1
+		local arrived = not plat or (ac.Root.Position - plat.Position).Magnitude <= 18
+		if not arrived then
+			arrived = a.av().Move(plat.Position, "Sticker Stack", nil, true) == true
+		end
+		if not arrived then
+			next_check = os.clock() + 30
 			return false
 		end
+		if ac.Humanoid then
+			ac.Humanoid:Move(Vector3.zero, false)
+		end
+		task.wait(0.2)
 		next_check = os.clock() + 30
 		const ok = pcall(function()
 			buffs.Event.StickerStackActivate("Tickets")
