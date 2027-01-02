@@ -63626,6 +63626,7 @@ do
 	local rank_b = 3
 	local last_dice_at = 0
 	local last_glitter_at = 0
+	local glitter_chain_active = false
 	local last_toy_at = {}
 	local function toy_ready(toy_name, cache)
 		const toys = workspace:FindFirstChild"Toys"
@@ -63714,10 +63715,40 @@ do
 				end
 			end
 
-			-- 2. Field Dice: only roll when target field has 0x boost (Field Dice gives 1x max and overwrites on re-roll).
-			if ac.FieldName == field and has_allowed("Field Dice") and stacks == 0 then
-				const dice_ok = not settings.boosters_required
-				if dice_ok and (now - last_dice_at) >= 3 then
+			-- 2. Glitter chain:
+			--    a) If Glitter is ready and (0x boost, or <=90s left, or < wanted), pop Glitter FIRST
+			--       and record last_glitter_at so we wait 10s before rolling Field Dice (builds 2x -> 3x!).
+			const now_s = workspace:GetServerTimeNow()
+			const last_srv = ok_c and cache and cache.PlayerActiveTimes and cache.PlayerActiveTimes.Glitter
+			const glitter_cd_ready = (not last_srv or (now_s - last_srv) >= 905)
+				and (last_glitter_at == 0 or (now - last_glitter_at) >= 905)
+			const glitter_count = if ok_c and cache and cache.Eggs then (cache.Eggs.Glitter or 0) else 0
+			if ac.FieldName == field and has_allowed("Glitter") and glitter_cd_ready and glitter_count > 0 then
+				const glitter_ok = if settings.boosters_required
+					then (stacks > 0 and ((rem > 0 and rem <= 90) or stacks < wanted))
+					else (stacks == 0 or (rem > 0 and rem <= 90) or stacks < wanted)
+				if glitter_ok then
+					last_glitter_at = now
+					glitter_chain_active = true
+					next_check = now + 10
+					const ok = pcall(function()
+						buffs.Event.PlayerActivesCommand{ Name = "Glitter" }
+					end)
+					if ok and ac.Notify then
+						ac.Notify("Field Boosts", `Used Glitter in {field} — waiting 10s before Field Dice`)
+					end
+					return true
+				end
+			end
+
+			-- 3. Field Dice: after waiting 10s post-Glitter, roll every 3s until target field gains +1x (never roll at 2x+!).
+			if stacks >= 2 then
+				glitter_chain_active = false
+			end
+			const dice_allowed_state = (stacks == 0) or (glitter_chain_active and stacks == 1)
+			const post_glitter_waited = (last_glitter_at == 0) or ((now - last_glitter_at) >= 10)
+			if ac.FieldName == field and has_allowed("Field Dice") and dice_allowed_state and post_glitter_waited then
+				if (now - last_dice_at) >= 3 then
 					const dice_count = if ok_c and cache and cache.Eggs then (cache.Eggs.FieldDice or 0) else 0
 					if dice_count > 0 then
 						last_dice_at = now
@@ -63726,35 +63757,7 @@ do
 							buffs.Event.PlayerActivesCommand{ Name = "Field Dice" }
 						end)
 						if ok and ac.Notify then
-							ac.Notify("Field Boosts", `Rolled Field Dice (0/{wanted})`)
-						end
-						return true
-					end
-				end
-			end
-
-			-- 3. Glitter: refresh/extend when <=90s left, or bump stacks >= 1 up to wanted (15m5s cooldown).
-			if ac.FieldName == field and has_allowed("Glitter") then
-				const has_dice = has_allowed("Field Dice")
-					and (if ok_c and cache and cache.Eggs then (cache.Eggs.FieldDice or 0) else 0) > 0
-				const need_bump = stacks < wanted and (stacks >= 1 or not has_dice)
-				const glitter_ok = if settings.boosters_required
-					then (stacks > 0 and ((rem > 0 and rem <= 90) or need_bump))
-					else (stacks <= 0 or (rem > 0 and rem <= 90) or need_bump)
-				if glitter_ok then
-					const now_s = workspace:GetServerTimeNow()
-					const last_srv = ok_c and cache and cache.PlayerActiveTimes and cache.PlayerActiveTimes.Glitter
-					const glitter_cd_ready = (not last_srv or (now_s - last_srv) >= 905)
-						and (last_glitter_at == 0 or (now - last_glitter_at) >= 905)
-					const glitter_count = if ok_c and cache and cache.Eggs then (cache.Eggs.Glitter or 0) else 0
-					if glitter_cd_ready and glitter_count > 0 then
-						last_glitter_at = now
-						next_check = now + 20
-						const ok = pcall(function()
-							buffs.Event.PlayerActivesCommand{ Name = "Glitter" }
-						end)
-						if ok and ac.Notify then
-							ac.Notify("Field Boosts", `Used Glitter in {field}`)
+							ac.Notify("Field Boosts", `Rolled Field Dice ({stacks}/{wanted})`)
 						end
 						return true
 					end
@@ -63794,8 +63797,8 @@ do
 					and (last_glitter_at == 0 or (now_c - last_glitter_at) >= 905)
 					and (if ok_c and cache and cache.Eggs then (cache.Eggs.Glitter or 0) else 0) > 0
 				const dice_ready = has_allowed("Field Dice")
-					and stacks == 0
-					and not settings.boosters_required
+					and (stacks == 0 or (glitter_chain_active and stacks == 1))
+					and (last_glitter_at == 0 or (now_c - last_glitter_at) >= 10)
 					and (now_c - last_dice_at) >= 3
 					and (if ok_c and cache and cache.Eggs then (cache.Eggs.FieldDice or 0) else 0) > 0
 				local need = false
