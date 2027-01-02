@@ -60164,7 +60164,7 @@ const function collect_festive_while_converting()
 					or string.find(tex, "6299503651", 1, true)
 					or string.find(tex, "6077288982", 1, true)
 					or string.find(tex, "1629547638", 1, true)
-				if (is_festive_icon and dist2 <= 100 * 100 or dist2 <= 35 * 35) and math.abs(obj.Position.Y - home.Y) <= 20 then
+				if is_festive_icon and dist2 <= 100 * 100 and math.abs(obj.Position.Y - home.Y) <= 20 then
 					if not festive[obj] then
 						festive[obj] = { Pos = obj.Position, End = now_s + 8 }
 					end
