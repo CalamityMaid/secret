@@ -60313,7 +60313,7 @@ const function collect_festive_while_converting()
 	local started = os.clock()
 
 	local function interrupted()
-		return ao.Cancelled or ao.Cancelled2 or not an.Active or an.Paused
+		return ao.Cancelled or not an.Active or an.Paused
 			or humanoid.Health <= 0 or an.Root ~= root
 	end
 
@@ -60359,10 +60359,13 @@ const function collect_festive_while_converting()
 				festive[target] = nil
 				break
 			end
+			if typeof(target) == "Instance" then
+				token.Pos = target.Position
+			end
 			local dx = token.Pos.X - root.Position.X
 			local dz = token.Pos.Z - root.Position.Z
 			local distance = dx * dx + dz * dz
-			if distance <= 2.5 * 2.5 then
+			if distance <= 3.5 * 3.5 then
 				humanoid:Move(Vector3.zero, false)
 				arrived = arrived or os.clock()
 				if os.clock() - arrived >= 0.5 then
