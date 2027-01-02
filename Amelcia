@@ -56452,8 +56452,24 @@ if ag.Cancelled then
 return true
 	end
 
-return true
+	return true
 end)
+
+do
+	local m_prio = ac.Priorities.mondo
+	if m_prio then
+		for _, entry in ac.Queue do
+			if entry.Name == "mondo" then
+				entry.Priority = 1
+				break
+			end
+		end
+		ac.Priorities.mondo = 1
+		table.sort(ac.Queue, function(x1, x2)
+			return (x1.Priority or 0) < (x2.Priority or 0)
+		end)
+	end
+end
 
 return nil
 end a.cn=function()local ab=a.cache.cn if not ab then ab={c=aa()}a.cache.cn=ab end return ab.c end end do local function aa()a.b()
@@ -60033,7 +60049,8 @@ if n and p > 0 then
 		return "honey"
 	end
 
-const x = if ad.convert_balloon then af().HiveBalloon else nil
+const mondo_alive = ad.mondo and a.y().State.Mondo ~= nil and a.y().State.Mondo.Parent ~= nil
+const x = if ad.convert_balloon and not mondo_alive then af().HiveBalloon else nil
 
 if n and x and i() then
 		if wreath_pending() then
