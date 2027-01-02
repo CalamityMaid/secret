@@ -63625,6 +63625,7 @@ do
 	end
 	local rank_b = 3
 	local last_dice_at = 0
+	local last_glitter_at = 0
 	local last_toy_at = {}
 	local function toy_ready(toy_name, cache)
 		const toys = workspace:FindFirstChild"Toys"
@@ -63743,8 +63744,13 @@ do
 					then (stacks > 0 and ((rem > 0 and rem <= 90) or need_bump))
 					else (stacks <= 0 or (rem > 0 and rem <= 90) or need_bump)
 				if glitter_ok then
+					const now_s = workspace:GetServerTimeNow()
+					const last_srv = ok_c and cache and cache.PlayerActiveTimes and cache.PlayerActiveTimes.Glitter
+					const glitter_cd_ready = (not last_srv or (now_s - last_srv) >= 900)
+						and (last_glitter_at == 0 or (now - last_glitter_at) >= 900)
 					const glitter_count = if ok_c and cache and cache.Eggs then (cache.Eggs.Glitter or 0) else 0
-					if glitter_count > 0 then
+					if glitter_cd_ready and glitter_count > 0 then
+						last_glitter_at = now
 						next_check = now + 20
 						const ok = pcall(function()
 							buffs.Event.PlayerActivesCommand{ Name = "Glitter" }
@@ -63781,21 +63787,31 @@ do
 					end
 				end
 				const wanted = math.clamp(tonumber(settings.boosters_wanted) or 1, 1, 4)
+				const now_c = os.clock()
+				const now_s = workspace:GetServerTimeNow()
+				const ok_c, cache = pcall(buffs.Cache)
+				const last_srv = ok_c and cache and cache.PlayerActiveTimes and cache.PlayerActiveTimes.Glitter
+				const glitter_ready = has_allowed("Glitter")
+					and (not last_srv or (now_s - last_srv) >= 900)
+					and (last_glitter_at == 0 or (now_c - last_glitter_at) >= 900)
+					and (if ok_c and cache and cache.Eggs then (cache.Eggs.Glitter or 0) else 0) > 0
+				const dice_ready = has_allowed("Field Dice")
+					and (now_c - last_dice_at) >= 12
+					and (if ok_c and cache and cache.Eggs then (cache.Eggs.FieldDice or 0) else 0) > 0
 				local need = false
 				if stacks < wanted then
-					const ok_c, cache = pcall(buffs.Cache)
 					for _, bname in { "Blue Field Booster", "Red Field Booster", "Field Booster" } do
 						if has_allowed(bname) and toy_ready(bname, ok_c and cache or nil) then
 							need = true
 							break
 						end
 					end
-					if not need and ac.FieldName == settings.field and (has_allowed("Glitter") or has_allowed("Field Dice")) then
+					if not need and ac.FieldName == settings.field and (dice_ready or glitter_ready) then
 						if not settings.boosters_required or stacks > 0 then
 							need = true
 						end
 					end
-				elseif rem > 0 and rem <= 90 and ac.FieldName == settings.field and has_allowed("Glitter") then
+				elseif rem > 0 and rem <= 90 and ac.FieldName == settings.field and glitter_ready then
 					need = true
 				end
 				if need then
