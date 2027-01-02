@@ -63568,11 +63568,31 @@ do
 	end
 	const _mf_prio_b = (ab.Priorities and ab.Priorities.movetofield) or 100
 	local rank_b = _mf_prio_b - 1
+	local last_dice_at = 0
+	local last_toy_at = {}
+	local function toy_ready(toy_name, cache)
+		const toys = workspace:FindFirstChild"Toys"
+		const toy = toys and toys:FindFirstChild(toy_name)
+		if not toy then return nil, nil end
+		const now_s = workspace:GetServerTimeNow()
+		const times = cache and cache.ToyTimes
+		const cd_val = toy:FindFirstChild"Cooldown"
+		const cd = if cd_val and cd_val:IsA"NumberValue" then cd_val.Value else 3600
+		const last_t = if times then times[toy_name] else nil
+		if last_t and (now_s - last_t) < cd then
+			return nil, nil
+		end
+		if last_toy_at[toy_name] and (os.clock() - last_toy_at[toy_name]) < 60 then
+			return nil, nil
+		end
+		const plat = toy:FindFirstChild"Platform" or toy:FindFirstChildWhichIsA("BasePart", true)
+		return toy, plat
+	end
 	table.insert(ab.Queue, {
 		Name = "auto_boosters_glitter",
 		Priority = rank_b,
 		FN = function()
-			if not settings.boosters_enabled or not has_allowed("Glitter") or not ac.Root or not ac.FieldName then
+			if not settings.boosters_enabled or not ac.Root then
 				return true
 			end
 			const now = os.clock()
@@ -63580,10 +63600,11 @@ do
 				return true
 			end
 			next_check = now + 5
-			const field = ac.FieldName
-			if field ~= settings.field or field_blacklisted(field) then
+			const field = settings.field
+			if not field or field_blacklisted(field) then
 				return true
 			end
+			const ok_c, cache = pcall(buffs.Cache)
 			const boost_name = `{field} Boost`
 			const tile = buffs.GetBuffTile and buffs.GetBuffTile(boost_name)
 			local stacks, rem = 0, 0
@@ -63595,31 +63616,74 @@ do
 					rem = 900
 				end
 			end
-			if settings.boosters_required and stacks <= 0 then
-				return true
-			end
 			const wanted = math.clamp(tonumber(settings.boosters_wanted) or 1, 1, 4)
-			const need_glitter = if stacks <= 0
-				then true
-				elseif stacks < wanted and rem <= 90 then true
-				elseif rem > 0 and rem <= 90 then true
-				else false
-			if not need_glitter then
-				return true
+
+			-- 1. If we don't have a boost yet (or below wanted), try allowed Field Boosters first.
+			if stacks < wanted then
+				for _, bname in { "Blue Field Booster", "Red Field Booster", "Field Booster" } do
+					if has_allowed(bname) then
+						const toy, plat = toy_ready(bname, ok_c and cache or nil)
+						if toy and plat then
+							if (ac.Root.Position - plat.Position).Magnitude > 18 then
+								a.av().Move(plat.Position, bname)
+								next_check = os.clock() + 1
+								return false
+							end
+							last_toy_at[bname] = os.clock()
+							next_check = os.clock() + 10
+							pcall(function()
+								buffs.Button("Toys", false, a.a().LocalPlayer, toy)
+							end)
+							if ac.Notify then
+								ac.Notify("Field Boosts", `Activated {bname}`)
+							end
+							return false
+						end
+					end
+				end
 			end
-			const ok_c, cache = pcall(buffs.Cache)
-			const glitter_count = if ok_c and cache and cache.Eggs then (cache.Eggs.Glitter or 0) else 0
-			if glitter_count <= 0 then
-				next_check = now + 30
-				return true
+
+			-- 2. Glitter: refresh/extend when in the target field.
+			if ac.FieldName == field and has_allowed("Glitter") then
+				const glitter_ok = if settings.boosters_required
+					then (stacks > 0 and rem > 0 and rem <= 90)
+					else (stacks <= 0 or (rem > 0 and rem <= 90))
+				if glitter_ok then
+					const glitter_count = if ok_c and cache and cache.Eggs then (cache.Eggs.Glitter or 0) else 0
+					if glitter_count > 0 then
+						next_check = now + 20
+						const ok = pcall(function()
+							buffs.Event.PlayerActivesCommand{ Name = "Glitter" }
+						end)
+						if ok and ac.Notify then
+							ac.Notify("Field Boosts", `Used Glitter in {field}`)
+						end
+						return true
+					end
+				end
 			end
-			next_check = now + 20
-			const ok = pcall(function()
-				buffs.Event.PlayerActivesCommand{ Name = "Glitter" }
-			end)
-			if ok and ac.Notify then
-				ac.Notify("Field Boosts", `Used Glitter in {field}`)
+
+			-- 3. Field Dice: roll when below wanted and allowed.
+			if ac.FieldName == field and has_allowed("Field Dice") and stacks < wanted then
+				const dice_ok = if settings.boosters_required
+					then (stacks > 0)
+					else true
+				if dice_ok and (now - last_dice_at) >= 12 then
+					const dice_count = if ok_c and cache and cache.Eggs then (cache.Eggs.FieldDice or 0) else 0
+					if dice_count > 0 then
+						last_dice_at = now
+						next_check = now + 10
+						const ok = pcall(function()
+							buffs.Event.PlayerActivesCommand{ Name = "Field Dice" }
+						end)
+						if ok and ac.Notify then
+							ac.Notify("Field Boosts", `Rolled Field Dice ({stacks}/{wanted})`)
+						end
+						return true
+					end
+				end
 			end
+
 			return true
 		end,
 		SkipConditions = { "NoField" },
