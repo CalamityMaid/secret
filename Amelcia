@@ -4,6 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 Licensed strictly under GNU AGPL version 3 (no later version).
 Provided without warranty; see LICENSE.
 ]]
+-- Modified: Puppy Ball timer and movement task added.
 -- Honey Wreath convert fixes: shared state between convert, wreath and toys.
 const wreath_fix = {
 	PendingSince = nil :: number?,
@@ -39156,6 +39157,35 @@ const m = k.RunService
 const n = 1
 const o= {}
 
+const INTERRUPT_TASKS = {
+	vicious = true,
+	mondo = true,
+	sprouts = true,
+	puffshrooms = true,
+	meteor_hop = true,
+	planters = true,
+	claim_quests = true,
+	toys = true,
+	quests = true,
+}
+
+const function can_run_interrupt()
+	if b.gather_interrupt ~= false then
+		return true
+	end
+	if os.clock() < (c.PostConvertUntil or 0) then
+		return true
+	end
+	const root = c.Root
+	const spawn_pos = l:FindFirstChild"SpawnPos"
+	if root and spawn_pos and spawn_pos.Value then
+		if (root.Position - spawn_pos.Value.Position).Magnitude <= 55 then
+			return true
+		end
+	end
+	return false
+end
+
 const function p(q)	for r, s in q do
 		if d[s] then
 			return true
@@ -39271,6 +39301,7 @@ for v, w in g do
 if
 						f[w.Name]
 						and (w.Name == "menus" or not i())
+						and not (INTERRUPT_TASKS[w.Name] and not can_run_interrupt())
 						and not (w.SkipConditions and p(w.SkipConditions))
 					then
 
@@ -46029,6 +46060,9 @@ return ab.Tab("Farming", "rbxassetid://10723407389", {
 				Values = ac.List,
 			}),
 			ab.Switch("Autofarm", "autofarm", false),
+			ab.Switch("Gather Interrupt", "gather_interrupt", true, {
+				Tooltip = "When unchecked, stays in the field and waits until after converting at the hive before leaving for Toys, Planters, Quests, Sprouts, Puffshrooms, Meteor, Mondo, or Vicious",
+			}),
 		}, { Enabled = true }),
 
 ab.Folder("Face Settings", {
@@ -46120,6 +46154,10 @@ ab.Switch("Farm Blooms", "blooms", false, { Settings = "blooms_open" }),
 			ab.Switch("Farm Petals", "petals", true, { Settings = "petals_open" }),
 			ab.Switch("Farm Lobs", "lobs", true, { Settings = "lobs_open" }),
 
+ab.Switch("Farm Puppy Ball", "farmpuppyball", false),
+            ab.Slider("Refresh Reindeer Guidance (minutes left)", "puppy_refresh_minutes", 0, 15, 5, {
+                Indent = true, ShowIf = { Id = "farmpuppyball" },
+            }),
 ab.Switch("Farm Fuzz Bombs", "fuzzbombs", false),
 			ab.Switch("Farm Leaves", "leaves", false),
 			ab.Switch("Farm Marks", "marks", false),
@@ -55415,15 +55453,40 @@ B.Name = "BalloonCapLabel"
 end
 
 const function s(t)
-const u = aj(t)
-	if not u then
-		return nil, 0
+	local rem = nil
+	local stacks = 0
+	const u = aj(t)
+	if u then
+		if type(u.Combo) == "number" and u.Combo > 0 then
+			stacks = u.Combo
+		end
+		if u.TimerDur and u.TimerStart then
+			rem = u.TimerDur - (workspace:GetServerTimeNow() - u.TimerStart)
+		end
+		if stacks <= 0 and u.Obj then
+			for _, lbl in u.Obj:GetDescendants() do
+				if lbl:IsA"TextLabel" and lbl.Text ~= "" then
+					const cleaned = (lbl.Text:gsub(",", ""):gsub("%s+", ""))
+					const num = tonumber(string.match(cleaned, "^[xX]?(%d+)$"))
+					if num and num > 0 then
+						stacks = num
+						break
+					end
+				end
+			end
+		end
 	end
-	const v = if type(u.Combo) == "number" then u.Combo else 0
-	if not u.TimerDur or not u.TimerStart then
-		return nil, v
+	if stacks <= 0 then
+		const ok, started, combo = pcall(ai, t)
+		if ok then
+			if type(combo) == "number" and combo > 0 then
+				stacks = combo
+			elseif started then
+				stacks = 1
+			end
+		end
 	end
-	return u.TimerDur - (workspace:GetServerTimeNow() - u.TimerStart), v
+	return rem, stacks
 end
 
 const function t(u, v, w, x)
@@ -55559,33 +55622,63 @@ const C, D = s"Pop Star Aura"
 const E = os.clock()
 	if C and C > 0 then
 		m = true
-		local F = D
+		local F = D or 0
 		const G = workspace:FindFirstChild"Particles"
-const H = ah.Character
+		const H = ah.Character
 		const I = H and H:FindFirstChild"HumanoidRootPart"
-if G and I and I:IsA"BasePart"then
-			local J = 80
-			for K, L in G:GetChildren() do
-				if string.find(L.Name, "PopStar", 1, true) then
+		if G and I and I:IsA"BasePart" then
+			local J = 120
+			local bestVal = 0
+			local popParts = {}
+			local function parse_pop_label(txt)
+				if not txt or txt == "" then return nil end
+				const cleaned = (txt:gsub(",", ""):gsub("%s+", ""))
+				return tonumber(string.match(cleaned, "^[xX]?(%d+)$"))
+			end
+			for _, L in G:GetChildren() do
+				const lname = string.lower((L.Name:gsub("%s+", "")))
+				if string.find(lname, "popstar", 1, true) then
 					const M = if L:IsA"BasePart"
-then L
-						elseif L:IsA"Model"then (L.PrimaryPart or L:FindFirstChildWhichIsA("BasePart", true))
+						then L
+						elseif L:IsA"Model" then (L.PrimaryPart or L:FindFirstChildWhichIsA("BasePart", true))
 						else L:FindFirstChildWhichIsA("BasePart", true)
 					if M then
+						popParts[M] = true
 						const N = (M.Position - I.Position).Magnitude
 						if N < J then
-							J = N
-							for O, P in L:GetDescendants() do
-								if P:IsA"TextLabel"and P.Text ~= "" then
-									const Q = tonumber(string.match(P.Text, "^(%d+)$"))
-									if Q and Q > F then
-										F = Q
+							local localBest = 0
+							for _, P in L:GetDescendants() do
+								if P:IsA"TextLabel" then
+									const Q = parse_pop_label(P.Text)
+									if Q and Q > localBest then
+										localBest = Q
 									end
+								end
+							end
+							if localBest > 0 then
+								J = N
+								bestVal = localBest
+							end
+						end
+					end
+				end
+			end
+			if bestVal == 0 and next(popParts) then
+				for _, P in G:GetDescendants() do
+					if P:IsA"BillboardGui" and P.Adornee and popParts[P.Adornee] then
+						for _, lbl in P:GetDescendants() do
+							if lbl:IsA"TextLabel" then
+								const Q = parse_pop_label(lbl.Text)
+								if Q and Q > bestVal then
+									bestVal = Q
 								end
 							end
 						end
 					end
 				end
+			end
+			if bestVal > F then
+				F = bestVal
 			end
 		end
 		e.TextColor3 = an
@@ -55631,11 +55724,11 @@ if K and type(K.Combo) == "number" and K.Combo > 0 then
 		end
 	end
 
-if f then
+	if f then
 		const F, G = s"Coconut Combo"
-if F and F > 0 then
+		if F and F > 0 then
 			f.TextColor3 = if G >= 10 then an else am
-			f.Text = string.format("🥥 x%d • %.0fs", G, math.max(0, F))
+			f.Text = string.format("🥥 x%d • %.0fs", math.max(1, G), math.max(0, F))
 		elseif G > 0 then
 			f.TextColor3 = am
 			f.Text = string.format("🥥 x%d", G)
@@ -59889,6 +59982,7 @@ b(function()
 	end, 5)
 
 am.ReportMainConverting(false)
+	an.PostConvertUntil = os.clock() + 90
 	return not ao.Cancelled
 end, true, { "ComboField", "NoField", "SkipConvert" })
 
@@ -62715,6 +62809,88 @@ const af = a.cV()
 
 const ag = a.x().Items.Fuzzbomb
 const ah = a.av().FarmParticle
+
+-- Modified version: optional Puppy Ball refresh, integrated with Atlas movement.
+do
+    local settings = a.h().State
+    local buffs = a.d()
+    local nextScan = 0
+    -- One decision for both scheduler slots. Times are server seconds.
+    local previousExpiry, satisfied, urgent
+    local function mode(tile, now, sliderTime)
+        if not tile then
+            previousExpiry, satisfied, urgent = now, false, false
+            return "priority" -- missing buff = zero stacks
+        end
+        local stacks = tonumber(tile.Combo) or 1
+        if type(tile.TimerStart) ~= "number" or type(tile.TimerDur) ~= "number" then
+            return (stacks < 10 or urgent) and "priority" or "idle"
+        end
+        local expiry = tile.TimerStart + tile.TimerDur
+        local remainingTime = expiry - now
+        local threshold = math.clamp(tonumber(sliderTime) or 5, 0, 15) * 60
+        if remainingTime <= 0 then
+            previousExpiry, satisfied, urgent = now, false, false
+            return "priority"
+        end
+        if previousExpiry and expiry > previousExpiry then
+            satisfied, urgent = true, false
+        end
+        previousExpiry = expiry
+        -- Rearm only outside the refresh window. A full-duration slider
+        -- must not retrigger immediately after a successful refresh.
+        if remainingTime > threshold then satisfied = false end
+        if not satisfied and remainingTime <= threshold - 120 then urgent = true end
+        if stacks < 10 or urgent then return "priority" end
+        if not satisfied and remainingTime <= threshold then return "normal" end
+        return "idle"
+    end
+    local names = {puppyball=true, fetchball=true, tennisball=true, puppybeeball=true, reindeerball=true}
+    local function taskFor(priority)
+        return function(ctx)
+            if not settings.farmpuppyball or not ac.Root or not ac.FieldName or os.clock() < nextScan then return true end
+            local ok, tile = pcall(buffs.GetBuffTile, "Reindeer Guidance")
+            if not ok then nextScan = os.clock() + 1 return true end
+            local decision = mode(tile, workspace:GetServerTimeNow(), settings.puppy_refresh_minutes)
+            if decision == "idle" then nextScan = os.clock() + 0.5 return true end
+            if decision ~= priority then return true end
+            nextScan = os.clock() + 0.15
+            local origin = ac.Root.Position
+            local best, distance = nil, 80
+            local function check(obj)
+                local key = obj.Name:lower():gsub("[^a-z]", "")
+                if not names[key] then return end
+                local part = obj:IsA("BasePart") and obj or (obj:IsA("Model") and (obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart",true)))
+                if not part then return end
+                local pos = part.Position
+                local delta = Vector3.new(pos.X-origin.X,0,pos.Z-origin.Z).Magnitude
+                if delta < 1.5 or delta >= distance or a.j().Find(pos) ~= ac.FieldName then return end
+                if not ae(pos,ctx.Origin,ctx.Range) or (ctx.Avoid and af(ctx.Avoid,origin,pos)) then return end
+                best, distance = part, delta
+            end
+            local particles = workspace:FindFirstChild("Particles")
+            if particles then for _,obj in ipairs(particles:GetChildren()) do check(obj) end end
+            for _,obj in ipairs(workspace:GetChildren()) do check(obj) end
+            if not best then return true end
+            local targets = {[best]=true}
+            task.delay(0.65,function() targets[best]=nil end)
+            ah(best,1.5,targets,best,true,nil,true)
+            -- Yield this pass after a chase, even on arrival. Recheck the
+            -- timer and stacks before pursuing any other target.
+            return false
+        end
+    end
+    ab.Add("puppy_fetch", taskFor("normal"), true, {"NoFarm"})
+    ab.EnabledTasks.puppy_fetch = true
+    -- Do not renumber other tasks or override the main travel/convert queue.
+    local rank = ab.Fallback[1].Priority - 1
+    table.insert(ab.Fallback, 1, {
+        Name = "puppy_priority", Priority = rank, FN = taskFor("priority"),
+        SkipConditions = {"NoFarm"},
+    })
+    ab.Priorities.puppy_priority = rank
+    ab.EnabledTasks.puppy_priority = true
+end
 
 ab.Add("fuzzbombs", function(ai)
 	if not next(ag) then
