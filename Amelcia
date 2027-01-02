@@ -45988,6 +45988,142 @@ af("priority_tokens_open", function()
 	end)
 
 do
+	local function safe_clone_tbl(t, depth)
+		if depth > 4 or type(t) ~= "table" then return t end
+		local out = {}
+		for k, v in t do
+			local tk = typeof(k)
+			if tk == "string" or tk == "number" then
+				local tv = type(v)
+				if tv == "string" or tv == "number" or tv == "boolean" then
+					out[tostring(k)] = v
+				elseif tv == "table" then
+					out[tostring(k)] = safe_clone_tbl(v, depth + 1)
+				end
+			end
+		end
+		return out
+	end
+	local function dump_hive_snapshot()
+		const lp = a.a().LocalPlayer
+		const hs = a.a().HttpService
+		const buffs = a.d()
+		const state = a.f()
+		const cfg = a.h().State
+		const ok_c, cache = pcall(buffs.Cache)
+		if not ok_c or type(cache) ~= "table" then
+			return false, "Could not read ClientStatCache"
+		end
+		const bees = {}
+		const hc = cache.Honeycomb
+		if type(hc) == "table" then
+			for col = 1, 5 do
+				const col_tbl = hc[`x{col}`]
+				if type(col_tbl) == "table" then
+					for row = 1, 10 do
+						const cell = col_tbl[`y{row}`]
+						if type(cell) == "table" and cell.Type then
+							const traits = {}
+							if type(cell.Traits) == "table" then
+								for _, tr in cell.Traits do
+									if type(tr) == "string" then
+										table.insert(traits, tr)
+									end
+								end
+							end
+							local mut = nil
+							if type(cell.Mutation) == "table" then
+								mut = safe_clone_tbl(cell.Mutation, 0)
+							elseif type(cell.Mutation) == "string" then
+								mut = cell.Mutation
+							end
+							local bq = nil
+							if type(cell.BeequipMods) == "table" then
+								bq = safe_clone_tbl(cell.BeequipMods, 0)
+							end
+							table.insert(bees, {
+								x = col,
+								y = row,
+								Type = tostring(cell.Type),
+								Lvl = tonumber(cell.Lvl) or 0,
+								Gifted = table.find(traits, "Gifted") ~= nil,
+								Traits = traits,
+								Mutation = mut,
+								Beequip = if type(cell.Beequip) == "table" then safe_clone_tbl(cell.Beequip, 0) else bq,
+							})
+						end
+					end
+				end
+			end
+		end
+		const amulets = {}
+		if type(cache.Amulets) == "table" then
+			for k, v in cache.Amulets do
+				if type(v) == "table" then
+					amulets[tostring(k)] = safe_clone_tbl(v, 0)
+				end
+			end
+		end
+		const beequips = {}
+		if type(cache.Beequips) == "table" then
+			for k, v in cache.Beequips do
+				if type(v) == "table" then
+					beequips[tostring(k)] = safe_clone_tbl(v, 0)
+				end
+			end
+		end
+		const payload = {
+			user = lp.Name,
+			userId = lp.UserId,
+			ts = os.time(),
+			honey = tonumber(cache.Honey) or 0,
+			tickets = if type(cache.Eggs) == "table" then (tonumber(cache.Eggs.Ticket) or 0) else 0,
+			webhook = if type(cfg.webhook_url) == "string" then cfg.webhook_url else "",
+			beeCount = #bees,
+			bees = bees,
+			amulets = amulets,
+			beequips = beequips,
+		}
+		if writefile then
+			pcall(function()
+				if makefolder and isfolder and not isfolder"atlas" then
+					makefolder"atlas"
+				end
+				writefile(`atlas/_hive_snap_{lp.UserId}.json`, hs:JSONEncode(payload))
+			end)
+		end
+		if state.Notify then
+			state.Notify("Hive Snapshot", `Saved {#bees} bees, amulets & beequips for {lp.Name}`)
+		end
+		return true
+	end
+	af("send_hive_webhook", function()
+		dump_hive_snapshot()
+	end)
+	task.spawn(function()
+		const lp = a.a().LocalPlayer
+		const hs = a.a().HttpService
+		local last_req_ts = 0
+		while true do
+			pcall(function()
+				if isfile and isfile"atlas/_hive_snap_req.json" then
+					const raw = readfile"atlas/_hive_snap_req.json"
+					const ok, req = pcall(hs.JSONDecode, hs, raw)
+					if ok and type(req) == "table" and tonumber(req.ts) and req.ts > last_req_ts then
+						const target = tostring(req.target or "All")
+						if target == "All" or target == lp.Name or target == tostring(lp.UserId) then
+							last_req_ts = req.ts
+							dump_hive_snapshot()
+						end
+					end
+				end
+			end)
+			task.wait(2)
+		end
+	end)
+end
+
+do
 	local kb_modal = nil
 	const kb_sections = {
 		{
@@ -47576,6 +47712,7 @@ ab.TextBox("Window Title", "window_title", ""),
 			Tooltip = "Scales BSS in-game Menus (Quests/Items) and Amulet popups live",
 		}),
 		ab.Button("Fix Tiny BSS UI", "fix_bss_ui_scale"),
+		ab.Button("Send Hive to Webhook", "send_hive_webhook"),
 	}, { Enabled_D = true }),
 
 ab.Folder("Anti Lag", {
