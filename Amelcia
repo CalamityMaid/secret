@@ -63383,11 +63383,38 @@ do
             nextScan = os.clock() + 0.15
             local origin = ac.Root.Position
             local best, distance = nil, 80
+            local lp = a.a().LocalPlayer
+            local function is_my_ball(obj, part)
+                local ownerKeys = { "Owner", "Player", "PlayerName", "OwnerName", "PlayerObject", "UserId" }
+                for _, target in { obj, part } do
+                    if target then
+                        for _, k in ownerKeys do
+                            local attr = target:GetAttribute(k)
+                            if attr ~= nil then
+                                if attr == lp.Name or attr == lp.UserId or tostring(attr) == lp.Name then
+                                    return true
+                                end
+                                return false
+                            end
+                            local ch = target:FindFirstChild(k)
+                            if ch and ch:IsA("ValueBase") then
+                                local v = ch.Value
+                                if v == lp or v == lp.Name or v == lp.UserId or tostring(v) == lp.Name then
+                                    return true
+                                end
+                                return false
+                            end
+                        end
+                    end
+                end
+                return true
+            end
             local function check(obj)
                 local key = obj.Name:lower():gsub("[^a-z]", "")
                 if not names[key] then return end
                 local part = obj:IsA("BasePart") and obj or (obj:IsA("Model") and (obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart",true)))
                 if not part then return end
+                if not is_my_ball(obj, part) then return end
                 local pos = part.Position
                 local delta = Vector3.new(pos.X-origin.X,0,pos.Z-origin.Z).Magnitude
                 if delta < 1.5 or delta >= distance or a.j().Find(pos) ~= ac.FieldName then return end
