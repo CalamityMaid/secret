@@ -63719,11 +63719,11 @@ do
 				const dice_ok = if settings.boosters_required
 					then (stacks > 0)
 					else true
-				if dice_ok and (now - last_dice_at) >= 12 then
+				if dice_ok and (now - last_dice_at) >= 3 then
 					const dice_count = if ok_c and cache and cache.Eggs then (cache.Eggs.FieldDice or 0) else 0
 					if dice_count > 0 then
 						last_dice_at = now
-						next_check = now + 5
+						next_check = now + 2.5
 						const ok = pcall(function()
 							buffs.Event.PlayerActivesCommand{ Name = "Field Dice" }
 						end)
@@ -63796,7 +63796,7 @@ do
 					and (last_glitter_at == 0 or (now_c - last_glitter_at) >= 905)
 					and (if ok_c and cache and cache.Eggs then (cache.Eggs.Glitter or 0) else 0) > 0
 				const dice_ready = has_allowed("Field Dice")
-					and (now_c - last_dice_at) >= 12
+					and (now_c - last_dice_at) >= 3
 					and (if ok_c and cache and cache.Eggs then (cache.Eggs.FieldDice or 0) else 0) > 0
 				local need = false
 				if stacks < wanted then
@@ -63819,7 +63819,7 @@ do
 					pcall(ab.CancelTask2, "auto_boosters_glitter")
 				end
 			end
-			task.wait(5)
+			task.wait(2)
 		end
 	end)
 end
