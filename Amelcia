@@ -58226,14 +58226,14 @@ if not l then
 m.NoField = true
 		m.IgnorePrio = true
 
-if j == "Onett's Lid Art" then
+if j == "Onett's Lid Art" or j == "Wind Shrine" then
 			m.IgnoreHeight = true
 		end
 	end
 
 const n = table.clone(ae)
 	const loot_start = os.clock()
-	const o = loot_start + (if l then 35 elseif j == "Stockings" then 10 else 5)
+	const o = loot_start + (if l then 35 elseif j == "Wind Shrine" then 15 elseif j == "Stockings" then 10 else 5)
 
 if j == "Stockings" and stockings_before and not ae.Cancelled then
 		-- Stockings fix: first walk to any new drop near the stockings (beequip or other).
