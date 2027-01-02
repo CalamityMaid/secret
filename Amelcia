@@ -3255,12 +3255,21 @@ return false
 end
 
 const function l()
-if not c.puffs_maintain then
+	if not c.puffs_maintain then
 		return false
 	end
 
-const m, n = h"Puffshroom Blessing"
-return m ~= nil and n == 100 and workspace:GetServerTimeNow() - m < j
+	const thr = math.clamp(tonumber(c.puffs_maintain_mins) or 60, 1, 180) * 60
+	const now = workspace:GetServerTimeNow()
+	const tile = f.GetBuffTile and f.GetBuffTile"Puffshroom Blessing"
+	if tile and type(tile.TimerStart) == "number" and type(tile.TimerDur) == "number" then
+		const stacks = tonumber(tile.Combo) or 0
+		const rem = tile.TimerDur - (now - tile.TimerStart)
+		return stacks == 100 and rem > thr
+	end
+
+	const m, n = h"Puffshroom Blessing"
+	return m ~= nil and n == 100 and (now - m) < math.max(0, j - thr)
 end
 
 const function m(n)
@@ -46503,6 +46512,11 @@ ab.Folder("Puffshrooms", {
 			ab.Switch("Farm Puffshrooms", "puffs_enabled", false),
 			ab.Switch("High Level Priority", "puffs_high_lvl_priority", false),
 			ab.Switch("Maintain 100x Blessing", "puffs_maintain", false),
+			ab.Slider("Refresh At (minutes left)", "puffs_maintain_mins", 10, 150, 60, {
+				Indent = true,
+				ShowIf = { Id = "puffs_maintain" },
+				Tooltip = "Skips puffshrooms while at 100x with more than this many minutes remaining (default 60 = 1 hour left)",
+			}),
 			ab.Slider("Minimum Level", "puffs_min_lvl", 1, 30, 1),
 			ab.Slider("Maximum Level", "puffs_max_lvl", 1, 30, 15),
 			ab.Slider("Minimum Time (seconds)", "puffs_min_time", 1, 60, 30),
