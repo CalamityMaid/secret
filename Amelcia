@@ -63623,8 +63623,7 @@ do
 		end
 		return false
 	end
-	const _mf_prio_b = (ab.Priorities and ab.Priorities.movetofield) or 100
-	local rank_b = _mf_prio_b - 1
+	local rank_b = 3
 	local last_dice_at = 0
 	local last_toy_at = {}
 	local function toy_ready(toy_name, cache)
@@ -63763,6 +63762,46 @@ do
 	ab.EnabledTasks.auto_boosters_glitter = true
 	table.sort(ab.Queue, function(x1, x2)
 		return (x1.Priority or 0) < (x2.Priority or 0)
+	end)
+
+	task.spawn(function()
+		while ac.Active do
+			if settings.boosters_enabled and os.clock() >= next_check and not ac.Paused and settings.field and not field_blacklisted(settings.field) then
+				const tile = buffs.GetBuffTile and buffs.GetBuffTile(`{settings.field} Boost`)
+				local stacks, rem = 0, 0
+				if tile then
+					stacks = tonumber(tile.Combo) or 1
+					if type(tile.TimerDur) == "number" and type(tile.TimerStart) == "number" then
+						rem = tile.TimerDur - (workspace:GetServerTimeNow() - tile.TimerStart)
+					else
+						rem = 900
+					end
+				end
+				const wanted = math.clamp(tonumber(settings.boosters_wanted) or 1, 1, 4)
+				local need = false
+				if stacks < wanted then
+					const ok_c, cache = pcall(buffs.Cache)
+					for _, bname in { "Blue Field Booster", "Red Field Booster", "Field Booster" } do
+						if has_allowed(bname) and toy_ready(bname, ok_c and cache or nil) then
+							need = true
+							break
+						end
+					end
+					if not need and ac.FieldName == settings.field and (has_allowed("Glitter") or has_allowed("Field Dice")) then
+						if not settings.boosters_required or stacks > 0 then
+							need = true
+						end
+					end
+				elseif rem > 0 and rem <= 90 and ac.FieldName == settings.field and has_allowed("Glitter") then
+					need = true
+				end
+				if need then
+					pcall(ab.CancelTask1, "auto_boosters_glitter")
+					pcall(ab.CancelTask2, "auto_boosters_glitter")
+				end
+			end
+			task.wait(5)
+		end
 	end)
 end
 
