@@ -63714,11 +63714,9 @@ do
 				end
 			end
 
-			-- 2. Field Dice: roll cheap dice first when below wanted and allowed.
-			if ac.FieldName == field and has_allowed("Field Dice") and stacks < wanted then
-				const dice_ok = if settings.boosters_required
-					then (stacks > 0)
-					else true
+			-- 2. Field Dice: only roll when target field has 0x boost (Field Dice gives 1x max and overwrites on re-roll).
+			if ac.FieldName == field and has_allowed("Field Dice") and stacks == 0 then
+				const dice_ok = not settings.boosters_required
 				if dice_ok and (now - last_dice_at) >= 3 then
 					const dice_count = if ok_c and cache and cache.Eggs then (cache.Eggs.FieldDice or 0) else 0
 					if dice_count > 0 then
@@ -63728,18 +63726,18 @@ do
 							buffs.Event.PlayerActivesCommand{ Name = "Field Dice" }
 						end)
 						if ok and ac.Notify then
-							ac.Notify("Field Boosts", `Rolled Field Dice ({stacks}/{wanted})`)
+							ac.Notify("Field Boosts", `Rolled Field Dice (0/{wanted})`)
 						end
 						return true
 					end
 				end
 			end
 
-			-- 3. Glitter: refresh/extend when <=90s left (or bump up to wanted if Field Dice is disabled/empty).
+			-- 3. Glitter: refresh/extend when <=90s left, or bump stacks >= 1 up to wanted (15m5s cooldown).
 			if ac.FieldName == field and has_allowed("Glitter") then
 				const has_dice = has_allowed("Field Dice")
 					and (if ok_c and cache and cache.Eggs then (cache.Eggs.FieldDice or 0) else 0) > 0
-				const need_bump = stacks < wanted and not has_dice
+				const need_bump = stacks < wanted and (stacks >= 1 or not has_dice)
 				const glitter_ok = if settings.boosters_required
 					then (stacks > 0 and ((rem > 0 and rem <= 90) or need_bump))
 					else (stacks <= 0 or (rem > 0 and rem <= 90) or need_bump)
@@ -63796,6 +63794,8 @@ do
 					and (last_glitter_at == 0 or (now_c - last_glitter_at) >= 905)
 					and (if ok_c and cache and cache.Eggs then (cache.Eggs.Glitter or 0) else 0) > 0
 				const dice_ready = has_allowed("Field Dice")
+					and stacks == 0
+					and not settings.boosters_required
 					and (now_c - last_dice_at) >= 3
 					and (if ok_c and cache and cache.Eggs then (cache.Eggs.FieldDice or 0) else 0) > 0
 				local need = false
