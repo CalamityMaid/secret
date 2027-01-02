@@ -63667,7 +63667,7 @@ do
 		Name = "auto_sticker_stacker",
 		Priority = _ss_prio,
 		FN = function()
-			if not settings.stacker or settings.stacker_tickets == false or not ac.Root then
+			if not settings.stacker or settings.stacker_tickets == false or not ac.Root or (ac.Task1 and ac.Task1.Name == "convert") then
 				return true
 			end
 			const now = os.clock()
@@ -63722,7 +63722,7 @@ do
 
 	task.spawn(function()
 		while ac.Active do
-			if settings.stacker and settings.stacker_tickets ~= false and os.clock() >= next_check and not ac.Paused then
+			if settings.stacker and settings.stacker_tickets ~= false and os.clock() >= next_check and not ac.Paused and not (ac.Task1 and ac.Task1.Name == "convert") then
 				const active = stack_buff_active()
 				if not active then
 					const ok_c, cache = pcall(buffs.Cache)
@@ -63788,7 +63788,7 @@ do
 		Name = "auto_boosters_glitter",
 		Priority = rank_b,
 		FN = function()
-			if not settings.boosters_enabled or not ac.Root then
+			if not settings.boosters_enabled or not ac.Root or (ac.Task1 and ac.Task1.Name == "convert") then
 				return true
 			end
 			const now = os.clock()
@@ -63885,8 +63885,8 @@ do
 				const now_s = workspace:GetServerTimeNow()
 				const ok_c, cache = pcall(buffs.Cache)
 
-				-- Only interrupt gather for physical Field Booster toys.
-				if stacks < wanted and now_c >= next_check then
+				-- Only interrupt gather for physical Field Booster toys (never interrupt convert).
+				if stacks < wanted and now_c >= next_check and not (ac.Task1 and ac.Task1.Name == "convert") then
 					for _, bname in { "Blue Field Booster", "Red Field Booster", "Field Booster" } do
 						if has_allowed(bname) and toy_ready(bname, ok_c and cache or nil) then
 							pcall(ab.CancelTask1, "auto_boosters_glitter")
