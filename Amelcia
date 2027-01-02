@@ -63274,7 +63274,23 @@ do
 	end, true, { "NoFarm" })
 	ab.EnabledTasks.fireflies = true
 
-	ab.Add("fireflies_override", function()
+	const _mf_prio = (ab.Priorities and ab.Priorities.movetofield) or 100
+	local function add_before_movetofield(tname, tfn, tskip)
+		const rank = _mf_prio - 1
+		table.insert(ab.Queue, {
+			Name = tname,
+			Priority = rank,
+			FN = tfn,
+			SkipConditions = tskip,
+		})
+		ab.Priorities[tname] = rank
+		ab.EnabledTasks[tname] = true
+		table.sort(ab.Queue, function(x1, x2)
+			return (x1.Priority or 0) < (x2.Priority or 0)
+		end)
+	end
+
+	add_before_movetofield("fireflies_override", function()
 		if not settings.fireflies or not settings.fireflies_override or not ac.Root then
 			return true
 		end
@@ -63297,8 +63313,7 @@ do
 		end)
 		ah(best, 3, targets, best, true, nil, true)
 		return false
-	end, false, { "NoField" })
-	ab.EnabledTasks.fireflies_override = true
+	end, { "NoField" })
 end
 
 do
@@ -63333,7 +63348,23 @@ do
 		end
 		return false
 	end
-	ab.Add("auto_rune_bamboo", function()
+	const _mf_prio_r = (ab.Priorities and ab.Priorities.movetofield) or 100
+	local function _add_bmf_r(tname, tfn, tskip)
+		const rank = _mf_prio_r - 1
+		table.insert(ab.Queue, {
+			Name = tname,
+			Priority = rank,
+			FN = tfn,
+			SkipConditions = tskip,
+		})
+		ab.Priorities[tname] = rank
+		ab.EnabledTasks[tname] = true
+		table.sort(ab.Queue, function(x1, x2)
+			return (x1.Priority or 0) < (x2.Priority or 0)
+		end)
+	end
+
+	_add_bmf_r("auto_rune_bamboo", function()
 		if not settings.auto_rune_bamboo or not ac.Root then
 			return true
 		end
@@ -63399,8 +63430,7 @@ do
 		end
 		next_check = os.clock() + 30
 		return false
-	end, false, { "NoField" })
-	ab.EnabledTasks.auto_rune_bamboo = true
+	end, { "NoField" })
 end
 
 do
@@ -63439,7 +63469,23 @@ do
 		end
 		return false, 0
 	end
-	ab.Add("auto_sticker_stacker", function()
+	const _mf_prio_s = (ab.Priorities and ab.Priorities.movetofield) or 100
+	local function _add_bmf_s(tname, tfn, tskip)
+		const rank = _mf_prio_s - 1
+		table.insert(ab.Queue, {
+			Name = tname,
+			Priority = rank,
+			FN = tfn,
+			SkipConditions = tskip,
+		})
+		ab.Priorities[tname] = rank
+		ab.EnabledTasks[tname] = true
+		table.sort(ab.Queue, function(x1, x2)
+			return (x1.Priority or 0) < (x2.Priority or 0)
+		end)
+	end
+
+	_add_bmf_s("auto_sticker_stacker", function()
 		if not settings.stacker or settings.stacker_tickets == false or not ac.Root then
 			return true
 		end
@@ -63477,8 +63523,7 @@ do
 			end
 		end
 		return false
-	end, false, { "NoField" })
-	ab.EnabledTasks.auto_sticker_stacker = true
+	end, { "NoField" })
 end
 
 do
