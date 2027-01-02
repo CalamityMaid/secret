@@ -51330,7 +51330,13 @@ if not y or not z or not A or not B then
 			return t(v, x)
 		end
 
-if type(B) == "string" and (string.find(B, "1874564120", 1, true) or string.find(B, "2652424740", 1, true)) then
+if type(B) == "string" and (
+	string.find(B, "1874564120", 1, true)
+	or string.find(B, "2652424740", 1, true)
+	or string.find(B, "6299503651", 1, true)
+	or string.find(B, "6077288982", 1, true)
+	or string.find(B, "1629547638", 1, true)
+) then
 	local festive = ah.FestiveBlessingTokens
 	if not festive then
 		festive = {}
@@ -60143,7 +60149,7 @@ const function collect_festive_while_converting()
 	local root = an.Root
 	local humanoid = an.Humanoid
 	local home = d.SpawnPos.Value.Position
-	-- Also scan live workspace.Collectibles for already-spawned Festive Gift tokens.
+	-- Also scan live workspace.Collectibles for Festive/Beesmas Cheer/Token Link and nearby hive drops.
 	local col = workspace:FindFirstChild"Collectibles"
 	if col then
 		local now_s = os.clock()
@@ -60151,12 +60157,16 @@ const function collect_festive_while_converting()
 			if obj:IsA"BasePart" and obj.Transparency < 0.95 then
 				local dec = obj:FindFirstChild"FrontDecal" or obj:FindFirstChildWhichIsA"Decal"
 				local tex = if dec and dec:IsA"Decal" then dec.Texture else ""
-				if string.find(tex, "1874564120", 1, true) or string.find(tex, "2652424740", 1, true) then
-					local hx, hz = obj.Position.X - home.X, obj.Position.Z - home.Z
-					if hx * hx + hz * hz <= 100 * 100 and math.abs(obj.Position.Y - home.Y) <= 20 then
-						if not festive[obj] then
-							festive[obj] = { Pos = obj.Position, End = now_s + 8 }
-						end
+				local hx, hz = obj.Position.X - home.X, obj.Position.Z - home.Z
+				local dist2 = hx * hx + hz * hz
+				local is_festive_icon = string.find(tex, "1874564120", 1, true)
+					or string.find(tex, "2652424740", 1, true)
+					or string.find(tex, "6299503651", 1, true)
+					or string.find(tex, "6077288982", 1, true)
+					or string.find(tex, "1629547638", 1, true)
+				if (is_festive_icon and dist2 <= 100 * 100 or dist2 <= 35 * 35) and math.abs(obj.Position.Y - home.Y) <= 20 then
+					if not festive[obj] then
+						festive[obj] = { Pos = obj.Position, End = now_s + 8 }
 					end
 				end
 			end
