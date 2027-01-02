@@ -2653,9 +2653,14 @@ const G = e.face_bubbles
 			const J = e.face_gballoons
 			const K = k"Tidal Surge"~= nil
 
-const function L(M)
+const M = d.FieldSize
+
+const function L(M_gold)
 				for N, O in o do
-					if M and O.Body.BrickColor.Name ~= "Gold" then
+					if not O.Body or not O.Body.Parent then
+						continue
+					end
+					if M_gold and O.Body.BrickColor.Name ~= "Gold" then
 						continue
 					end
 
@@ -2664,18 +2669,24 @@ const P = O.Body.Position
 						continue
 					end
 
+if M then
+						const hx = math.max(1, M.X * 0.5)
+						const hz = math.max(1, M.Z * 0.5)
+						if math.abs(P.X - z.X) > hx * 0.9 or math.abs(P.Z - z.Z) > hz * 0.9 then
+							continue
+						end
+					end
+
 const Q = P.X - B.X
 					const R = P.Z - B.Z
 					const S = Q * Q + R * R
 
-if S > 25 and (not F or S > F) then
+if S > 25 and S <= 110 * 110 and (not F or S > F) then
 						E = P
 						F = S
 					end
 				end
 			end
-
-const M = d.FieldSize
 
 const function N(O)
 				for P, Q in n do
@@ -46165,6 +46176,26 @@ ab.Switch("Farm Puppy Ball", "farmpuppyball", false),
             }),
 ab.Switch("Farm Fuzz Bombs", "fuzzbombs", false),
 			ab.Switch("Farm Leaves", "leaves", false),
+			ab.Switch("Farm Fireflies", "fireflies", false, {
+				Tooltip = "Chases Fireflies inside the current field (at night) to drop Moon Charms and rare loot",
+			}),
+			ab.Switch("Override Autofarm", "fireflies_override", false, {
+				Indent = true,
+				ShowIf = { Id = "fireflies" },
+				Tooltip = "When enabled, leaves your current field and travels to any field where Fireflies are spawned",
+			}),
+			ab.Switch("Auto Rune (Bamboo)", "auto_rune_bamboo", false, {
+				Tooltip = "Checks if the Bamboo rune shape is active; if not, travels to Bamboo Field, rotates if needed, and activates it",
+			}),
+			ab.Switch("Farm Sparkles", "sparkles", false, {
+				Tooltip = "Walks onto sparkling flowers inside the current field to collect Sparkle rewards",
+			}),
+			ab.Switch("Sparkles ESP", "sparkles_esp", false, {
+				Tooltip = "Highlights all active Sparkles on flowers through walls",
+			}),
+			ab.Switch("Target Expiring Boosts", "keep_boosts_maxed", false, {
+				Tooltip = "Prioritizes spawned boost tokens whose active buff has the lowest time left to keep boosts maxed",
+			}),
 			ab.Switch("Farm Marks", "marks", false),
 
 ab.Switch("Farm Under Clouds", "clouds", true),
@@ -54423,6 +54454,8 @@ local p
 local q
 local r
 local s
+local ff_row
+local ff_esp = {}
 local t= {}
 local u= {}
 local v
@@ -54445,6 +54478,12 @@ const function w()
 	q = nil
 	r = nil
 	s = nil
+	ff_row = nil
+	for obj, rec in ff_esp do
+		if rec.bb and rec.bb.Parent then rec.bb:Destroy() end
+		if rec.hl and rec.hl.Parent then rec.hl:Destroy() end
+	end
+	table.clear(ff_esp)
 	table.clear(t)
 	table.clear(u)
 end
@@ -54496,7 +54535,7 @@ for B, C in { "AtlasScoutHUD", "AtlasRuneAlerts" } do
 
 const B = h("ScreenGui", A, { Name = "AtlasScoutHUD", ResetOnSpawn = false, DisplayOrder = 90 })
 	const C = h("Frame", B, {
-		Size = UDim2.fromOffset(282, 130),
+		Size = UDim2.fromOffset(282, 154),
 		Position = UDim2.new(1, -294, 0.22, 0),
 		BackgroundColor3 = c,
 		BackgroundTransparency = 0.09,
@@ -54510,7 +54549,8 @@ const D = x(C, 6, d)
 
 q = y(C, 34, "Wind Shrine • Donate")
 	r = y(C, 58, "Bamboo • New Shape")
-	s = x(C, 86, b)
+	ff_row = y(C, 82, "Fireflies")
+	s = x(C, 110, b)
 	s.Text = "RUNES  •  None"
 
 const E = h("ScreenGui", A, { Name = "AtlasRuneAlerts", DisplayOrder = 200, ResetOnSpawn = false })
@@ -54672,7 +54712,7 @@ local H = 0
 		const L = K:FindFirstChild"Base"
 if L and L:IsA"BasePart"then
 			H += 1
-			const M = 112 + (H - 1) * 50
+			const M = 136 + (H - 1) * 50
 			local N = t[H]
 			if not N then
 				const O = h("Frame", o, {
@@ -54718,7 +54758,85 @@ for J, K in t do
 		end
 	end
 	s.Text = if H > 0 then `RUNES  •  {H}` else "RUNES  •  None"
-	o.Size = UDim2.fromOffset(282, 118 + 50 * H)
+	o.Size = UDim2.fromOffset(282, 142 + 50 * H)
+end
+
+local function update_fireflies_hud()
+	const alive = {}
+	local field_counts = {}
+	local function scan(container)
+		if not container then return end
+		for _, obj in ipairs(container:GetChildren()) do
+			if string.find(string.lower(obj.Name), "firefly", 1, true) then
+				const part = if obj:IsA"BasePart"
+					then obj
+					elseif obj:IsA"Model" then (obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart", true))
+					else obj:FindFirstChildWhichIsA("BasePart", true)
+				if part and part.Transparency < 0.95 then
+					alive[obj] = true
+					const fn = i(part.Position)
+					if fn then
+						field_counts[fn] = (field_counts[fn] or 0) + 1
+					end
+					if not ff_esp[obj] or not (ff_esp[obj].bb and ff_esp[obj].bb.Parent) then
+						const bb = Instance.new"BillboardGui"
+						bb.Name = "FF_ESP"
+						bb.Adornee = part
+						bb.Size = UDim2.fromOffset(80, 20)
+						bb.StudsOffset = Vector3.new(0, 2.5, 0)
+						bb.AlwaysOnTop = true
+						bb.LightInfluence = 0
+						bb.Parent = part
+						const lbl = Instance.new"TextLabel"
+						lbl.Size = UDim2.fromScale(1, 1)
+						lbl.BackgroundTransparency = 1
+						lbl.Font = Enum.Font.GothamBold
+						lbl.TextSize = 11
+						lbl.TextColor3 = ak(255, 240, 110)
+						lbl.TextStrokeTransparency = 0.2
+						lbl.Text = "✦ FIREFLY"
+						lbl.Parent = bb
+						const hl = Instance.new"Highlight"
+						hl.Name = "FF_HL"
+						hl.Adornee = obj
+						hl.FillColor = ak(255, 235, 80)
+						hl.FillTransparency = 0.35
+						hl.OutlineColor = ak(255, 255, 190)
+						hl.OutlineTransparency = 0
+						hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+						hl.Parent = part
+						ff_esp[obj] = { bb = bb, hl = hl }
+					end
+				end
+			end
+		end
+	end
+	scan(workspace:FindFirstChild"NPCBees")
+	scan(workspace:FindFirstChild"Fireflies")
+	scan(workspace:FindFirstChild"Particles")
+	for obj, rec in ff_esp do
+		if not alive[obj] then
+			if rec.bb and rec.bb.Parent then rec.bb:Destroy() end
+			if rec.hl and rec.hl.Parent then rec.hl:Destroy() end
+			ff_esp[obj] = nil
+		end
+	end
+	if ff_row then
+		local best_f, best_n = nil, 0
+		for fn, n in field_counts do
+			if n > best_n then
+				best_f, best_n = fn, n
+			end
+		end
+		if best_f then
+			const short = best_f:gsub(" Field$", ""):gsub(" Patch$", ""):gsub(" Forest$", "")
+			ff_row.TextColor3 = ak(255, 240, 110)
+			ff_row.Text = `{short} ({best_n})`
+		else
+			ff_row.TextColor3 = b
+			ff_row.Text = "None"
+		end
+	end
 end
 
 ac.OnChange("scout_hud", function(E)
@@ -54742,6 +54860,7 @@ ab.Add("scout_hud_loop", function()
 			pcall(B)
 			pcall(C)
 			pcall(D)
+			pcall(update_fireflies_hud)
 		end
 		task.wait(1)
 	end
@@ -54805,6 +54924,8 @@ local t= {}
 local u = ""
 local v = false
 local w = 0
+local alt_pop_beans = false
+local alt_pop_beans_at = 0
 local x
 const y = {
 	"mondo",
@@ -54896,7 +55017,7 @@ G.Name = "AltControlHUD"
 	G.Parent = E
 
 const H = Instance.new"Frame"
-H.Size = UDim2.fromOffset(252, 512)
+H.Size = UDim2.fromOffset(252, 546)
 	H.Position = UDim2.new(0, 14, 0.2, 0)
 	H.BackgroundColor3 = h
 	H.BackgroundTransparency = 0.06
@@ -54982,6 +55103,13 @@ B(H, "RBC Mode ON", UDim2.fromOffset(10, 216), UDim2.fromOffset(113, 24), m, fun
 	end)
 	B(H, "RBC Mode OFF", UDim2.fromOffset(129, 216), UDim2.fromOffset(113, 24), i, function()
 		z({ action = "rbc_mode", value = false }, "RBC Mode OFF (restored)")
+	end)
+
+	B(H, "Pop Beans ON", UDim2.fromOffset(10, 512), UDim2.fromOffset(113, 24), k, function()
+		z({ action = "alt_pop_beans", value = true }, "Alt Pop-Star Jelly Beans ON")
+	end)
+	B(H, "Pop Beans OFF", UDim2.fromOffset(129, 512), UDim2.fromOffset(113, 24), i, function()
+		z({ action = "alt_pop_beans", value = false }, "Alt Pop-Star Jelly Beans OFF")
 	end)
 
 B(H, "Sync Alt to RBC Quest", UDim2.fromOffset(10, 246), UDim2.fromOffset(232, 24), j, function()
@@ -55167,6 +55295,12 @@ if ao == "field" and type(ap) == "string" then
 		if an then
 			an("Alt Control", `Auto Gumdrops → {if ap then "ON" else "OFF"}`)
 		end
+	elseif ao == "alt_pop_beans" and type(ap) == "boolean" then
+		alt_pop_beans = ap
+		alt_pop_beans_at = 0
+		if an then
+			an("Alt Control", `Pop-Star Jelly Beans → {if ap then "ON" else "OFF"}`)
+		end
 	elseif ao == "rbc_mode" and type(ap) == "boolean" then
 		if ap then
 			if not x then
@@ -55258,6 +55392,28 @@ if ad.alt_control_hud then
 	D()
 end
 
+local function has_nearby_pop_star()
+	const root = ae.Root
+	const p = workspace:FindFirstChild"Particles"
+	if not root or not p then
+		return false
+	end
+	const origin = root.Position
+	for _, obj in ipairs(p:GetChildren()) do
+		const lname = string.lower((obj.Name:gsub("%s+", "")))
+		if string.find(lname, "popstar", 1, true) then
+			const part = if obj:IsA"BasePart"
+				then obj
+				elseif obj:IsA"Model" then (obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart", true))
+				else obj:FindFirstChildWhichIsA("BasePart", true)
+			if part and (part.Position - origin).Magnitude <= 110 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 ab.Add("alt_remote_loop", function()
 	while ae.Active do
 		pcall(am)
@@ -55267,7 +55423,23 @@ ab.Add("alt_remote_loop", function()
 				w = an
 				pcall(function()
 					ag.Event.PlayerActivesCommand{ Name = "Gumdrops" }
-end)
+				end)
+			end
+		end
+		if alt_pop_beans and not ae.Paused then
+			const an = os.clock()
+			if (an - alt_pop_beans_at) >= 45 and has_nearby_pop_star() then
+				const ok_c, cache = pcall(ag.Cache)
+				const count = if ok_c and cache and cache.Eggs then (cache.Eggs.JellyBeans or 0) else 0
+				if count > 0 then
+					alt_pop_beans_at = an
+					pcall(function()
+						ag.Event.PlayerActivesCommand{ Name = "Jelly Beans" }
+					end)
+					if ae.Notify then
+						ae.Notify("Alt Control", "Pop Star detected — sharing Jelly Beans")
+					end
+				end
 			end
 		end
 		task.wait(c)
@@ -59881,7 +60053,12 @@ const function collect_festive_while_converting()
 	end
 
 	if moved then
-		return ak(home, "Hive")
+		if not ak(home, "Hive") then
+			if not interrupted() then
+				ak(home, "Hive")
+			end
+		end
+		return true
 	end
 	return true
 end
@@ -59960,6 +60137,9 @@ y.Snowflake= z
 		end
 
 if t and s.Value == "Idle" then
+			if an.Root and (an.Root.Position - d.SpawnPos.Value.Position).Magnitude > 14 then
+				ak(d.SpawnPos.Value.Position, "Hive")
+			end
 			ae.Button("Hives", nil, d, t)
 
 b(function()
@@ -59972,8 +60152,12 @@ end
 		end
 
 if ad.convert_festive_gift then
-		if not collect_festive_while_converting() then
+		collect_festive_while_converting()
+		if ao.Cancelled or not an.Active or an.Paused or an.Humanoid.Health <= 0 then
 			return false
+		end
+		if s.Value == "Idle" then
+			continue
 		end
 end
 
@@ -62895,6 +63079,450 @@ do
     })
     ab.Priorities.puppy_priority = rank
     ab.EnabledTasks.puppy_priority = true
+end
+
+do
+	local settings = a.h().State
+	local next_scan = 0
+	local function get_part(obj)
+		if obj:IsA"BasePart" then
+			return obj
+		end
+		if obj:IsA"Model" then
+			return obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart", true)
+		end
+		return obj:FindFirstChildWhichIsA("BasePart", true)
+	end
+	local function find_firefly(origin, restrict_field, ctx)
+		local best, best_d, best_field = nil, math.huge, nil
+		local function check_container(container)
+			if not container then return end
+			for _, obj in ipairs(container:GetChildren()) do
+				const lname = string.lower(obj.Name)
+				if string.find(lname, "firefly", 1, true) then
+					const part = get_part(obj)
+					if part and part.Transparency < 0.95 then
+						const pos = part.Position
+						const f = a.j().Find(pos)
+						if f and (not restrict_field or f == restrict_field) then
+							const in_bounds = not ctx or (ae(pos, ctx.Origin, ctx.Range) and not (ctx.Avoid and af(ctx.Avoid, origin, pos)))
+							if in_bounds then
+								const dx, dz = pos.X - origin.X, pos.Z - origin.Z
+								const d2 = dx * dx + dz * dz
+								if d2 < best_d and d2 > 4 then
+									best, best_d, best_field = part, d2, f
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+		check_container(workspace:FindFirstChild"NPCBees")
+		check_container(workspace:FindFirstChild"Fireflies")
+		check_container(workspace:FindFirstChild"Particles")
+		return best, best_field
+	end
+	ab.Add("fireflies", function(ctx)
+		if not settings.fireflies or not ac.Root or not ac.FieldName then
+			return true
+		end
+		const now = os.clock()
+		if now < next_scan then
+			return true
+		end
+		next_scan = now + 0.2
+		const best = find_firefly(ac.Root.Position, ac.FieldName, ctx)
+		if not best then
+			return true
+		end
+		local targets = { [best] = true }
+		task.delay(0.9, function()
+			targets[best] = nil
+		end)
+		ah(best, 3, targets, best, true, nil, true)
+		return false
+	end, true, { "NoFarm" })
+	ab.EnabledTasks.fireflies = true
+
+	ab.Add("fireflies_override", function()
+		if not settings.fireflies or not settings.fireflies_override or not ac.Root then
+			return true
+		end
+		const now = os.clock()
+		if now < next_scan then
+			return true
+		end
+		next_scan = now + 0.25
+		const best, field = find_firefly(ac.Root.Position, nil, nil)
+		if not best or not field then
+			return true
+		end
+		if ac.FieldName ~= field then
+			a.av().Move(best.Position, `Fireflies ({field})`)
+			return false
+		end
+		local targets = { [best] = true }
+		task.delay(0.9, function()
+			targets[best] = nil
+		end)
+		ah(best, 3, targets, best, true, nil, true)
+		return false
+	end, false, { "NoField" })
+	ab.EnabledTasks.fireflies_override = true
+end
+
+do
+	local settings = a.h().State
+	local rs = a.a().ReplicatedStorage
+	local lp = a.a().LocalPlayer
+	local next_check = 0
+	local vim = nil
+	local function press_e()
+		if not vim then
+			pcall(function() vim = game:GetService"VirtualInputManager" end)
+		end
+		if vim then
+			pcall(function()
+				vim:SendKeyEvent(true, Enum.KeyCode.E, false, game)
+				task.wait(0.08)
+				vim:SendKeyEvent(false, Enum.KeyCode.E, false, game)
+			end)
+		end
+	end
+	local function is_bamboo_active(rune)
+		const timers = workspace:FindFirstChild"PlayerRuneTimers"
+		const t = timers and timers:FindFirstChild"Rune1"
+		if t then
+			const lbl = t:FindFirstChild("TimerLabel", true)
+			if lbl and lbl:IsA"TextLabel" and lbl.Text ~= "" and not string.find(string.lower(lbl.Text), "00:00", 1, true) then
+				return true
+			end
+		end
+		if rune:GetAttribute"Active" == true then
+			return true
+		end
+		return false
+	end
+	ab.Add("auto_rune_bamboo", function()
+		if not settings.auto_rune_bamboo or not ac.Root then
+			return true
+		end
+		const now = os.clock()
+		if now < next_check then
+			return true
+		end
+		next_check = now + 5
+		const runes_folder = workspace:FindFirstChild"PlayerRunes"
+		const rune = runes_folder and runes_folder:FindFirstChild"Rune1"
+		if not rune then
+			return true
+		end
+		if is_bamboo_active(rune) then
+			next_check = now + 20
+			return true
+		end
+		const lr_mod = rs:FindFirstChild"LocalRunes"
+		local lr = nil
+		if lr_mod then
+			const ok, m = pcall(require, lr_mod)
+			if ok and type(m) == "table" then lr = m end
+		end
+		local txt = ""
+		if lr and lr.GetButtonText then
+			const ok, res = pcall(lr.GetButtonText, lp, rune)
+			if ok and type(res) == "string" then txt = res end
+		end
+		if string.find(txt, "Change shape in", 1, true) then
+			-- On cooldown, wait before trying again.
+			next_check = now + 15
+			return true
+		end
+		const base = rune:FindFirstChild"Base"
+		if not base or not base:IsA"BasePart" then
+			return true
+		end
+		if (ac.Root.Position - base.Position).Magnitude > 14 then
+			a.av().Move(base.Position, "Bamboo Rune")
+			next_check = os.clock() + 1
+			return false
+		end
+		-- Up to 6 rotate/activate attempts.
+		for _ = 1, 6 do
+			if is_bamboo_active(rune) then
+				break
+			end
+			if lr and lr.ButtonEffect then
+				const ok = pcall(lr.ButtonEffect, lp, rune)
+				if not ok then
+					press_e()
+				end
+			else
+				press_e()
+			end
+			task.wait(0.65)
+			if lr and lr.GetButtonText then
+				const ok, res = pcall(lr.GetButtonText, lp, rune)
+				if ok and type(res) == "string" and string.find(res, "Change shape in", 1, true) then
+					break
+				end
+			end
+		end
+		next_check = os.clock() + 30
+		return false
+	end, false, { "NoField" })
+	ab.EnabledTasks.auto_rune_bamboo = true
+end
+
+do
+	local settings = a.h().State
+	local next_scan = 0
+	local next_esp = 0
+	local sp_esp = {}
+	local function is_sparkle_obj(obj)
+		const lname = string.lower(obj.Name)
+		if string.find(lname, "sparkle", 1, true) then
+			return true
+		end
+		return false
+	end
+	local function get_sparkle_part(obj)
+		if obj:IsA"BasePart" then return obj end
+		if obj:IsA"Attachment" and obj.Parent and obj.Parent:IsA"BasePart" then return obj.Parent end
+		if obj:IsA"Model" then return obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart", true) end
+		if obj:IsA"ParticleEmitter" and obj.Enabled and obj.Parent then
+			return get_sparkle_part(obj.Parent)
+		end
+		return nil
+	end
+	local function collect_sparkles(callback)
+		const p = workspace:FindFirstChild"Particles"
+		if p then
+			for _, obj in ipairs(p:GetChildren()) do
+				if is_sparkle_obj(obj) then
+					const part = get_sparkle_part(obj)
+					if part then callback(obj, part) end
+				end
+			end
+		end
+		const fl = workspace:FindFirstChild"Flowers"
+		if fl then
+			for _, obj in ipairs(fl:GetChildren()) do
+				const sp = obj:FindFirstChild"Sparkle" or obj:FindFirstChild"Sparkles"
+				if sp then
+					const part = get_sparkle_part(sp) or (if obj:IsA"BasePart" then obj else nil)
+					if part then
+						if not sp:IsA"ParticleEmitter" or sp.Enabled then
+							callback(obj, part)
+						end
+					end
+				end
+			end
+		end
+	end
+	ab.Add("sparkles", function(ctx)
+		if not settings.sparkles or not ac.Root or not ac.FieldName then
+			return true
+		end
+		const now = os.clock()
+		if now < next_scan then
+			return true
+		end
+		next_scan = now + 0.25
+		const origin = ac.Root.Position
+		const field = ac.FieldName
+		local best, best_d = nil, math.huge
+		collect_sparkles(function(_, part)
+			const pos = part.Position
+			if a.j().Find(pos) == field and ae(pos, ctx.Origin, ctx.Range) and not (ctx.Avoid and af(ctx.Avoid, origin, pos)) then
+				const dx, dz = pos.X - origin.X, pos.Z - origin.Z
+				const d2 = dx * dx + dz * dz
+				if d2 < best_d and d2 > 2.25 then
+					best, best_d = part, d2
+				end
+			end
+		end)
+		if not best then
+			return true
+		end
+		local targets = { [best] = true }
+		task.delay(1.2, function()
+			targets[best] = nil
+		end)
+		ah(best, 2.5, targets, best, true, nil, true)
+		return false
+	end, true, { "NoFarm" })
+	ab.EnabledTasks.sparkles = true
+
+	ab.Add("sparkles_esp_loop", function()
+		if not settings.sparkles_esp then
+			if next(sp_esp) then
+				for k, rec in sp_esp do
+					if rec.bb and rec.bb.Parent then rec.bb:Destroy() end
+					if rec.hl and rec.hl.Parent then rec.hl:Destroy() end
+					sp_esp[k] = nil
+				end
+			end
+			return true
+		end
+		const now = os.clock()
+		if now < next_esp then
+			return true
+		end
+		next_esp = now + 0.5
+		const alive = {}
+		collect_sparkles(function(obj, part)
+			alive[part] = true
+			if not sp_esp[part] or not (sp_esp[part].bb and sp_esp[part].bb.Parent) then
+				const bb = Instance.new"BillboardGui"
+				bb.Name = "SP_ESP"
+				bb.Adornee = part
+				bb.Size = UDim2.fromOffset(80, 20)
+				bb.StudsOffset = Vector3.new(0, 2.5, 0)
+				bb.AlwaysOnTop = true
+				bb.LightInfluence = 0
+				bb.Parent = part
+				const lbl = Instance.new"TextLabel"
+				lbl.Size = UDim2.fromScale(1, 1)
+				lbl.BackgroundTransparency = 1
+				lbl.Font = Enum.Font.GothamBold
+				lbl.TextSize = 11
+				lbl.TextColor3 = Color3.fromRGB(220, 250, 255)
+				lbl.TextStrokeTransparency = 0.2
+				lbl.Text = "✦ SPARKLE"
+				lbl.Parent = bb
+				const hl = Instance.new"Highlight"
+				hl.Name = "SP_HL"
+				hl.Adornee = obj
+				hl.FillColor = Color3.fromRGB(160, 235, 255)
+				hl.FillTransparency = 0.45
+				hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+				hl.OutlineTransparency = 0
+				hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+				hl.Parent = part
+				sp_esp[part] = { bb = bb, hl = hl }
+			end
+		end)
+		for k, rec in sp_esp do
+			if not alive[k] then
+				if rec.bb and rec.bb.Parent then rec.bb:Destroy() end
+				if rec.hl and rec.hl.Parent then rec.hl:Destroy() end
+				sp_esp[k] = nil
+			end
+		end
+		return true
+	end, true, { "NoFarm" })
+	ab.EnabledTasks.sparkles_esp_loop = true
+end
+
+do
+	local settings = a.h().State
+	local items = a.x().Items
+	local buffs = a.d()
+	local boost_thresholds = {
+		["Blue Boost"] = 8,
+		["Red Boost"] = 8,
+		["White Boost"] = 8,
+		Focus = 8,
+		Haste = 8,
+		Melody = 9,
+		["Baby Love"] = 9,
+		["Bomb Combo"] = 8,
+		["Balloon Aura"] = 8,
+		Precision = 8,
+	}
+	local boost_icons = {
+		["1442863423"] = "Blue Boost",
+		["1442863506"] = "Red Boost",
+		["1442863569"] = "White Boost",
+		["1629647635"] = "Focus",
+		["65867881"] = "Haste",
+		["253828517"] = "Melody",
+		["1472256444"] = "Baby Love",
+		["2504978518"] = "Balloon Aura",
+		["8277901755"] = "Precision",
+	}
+	local function get_buff_name(tok, info)
+		if info and type(info.Name) == "string" and boost_thresholds[info.Name] then
+			return info.Name
+		end
+		if typeof(tok) == "Instance" then
+			const d = tok:FindFirstChild"FrontDecal" or tok:FindFirstChildWhichIsA"Decal"
+			if d and d:IsA"Decal" then
+				const tex = d.Texture
+				for id, name in boost_icons do
+					if string.find(tex, id, 1, true) then
+						return name
+					end
+				end
+			end
+		end
+		return nil
+	end
+	ab.Add("expiring_boosts", function(ctx)
+		if not settings.keep_boosts_maxed or not ac.Root or not ac.FieldName then
+			return true
+		end
+		const field_items = items.Field[ac.FieldName]
+		if not field_items then
+			return true
+		end
+		const origin = ac.Root.Position
+		const ws = ac.Humanoid.WalkSpeed
+		const now_c = os.clock()
+		const server_now = workspace:GetServerTimeNow()
+		const id_map = items.TokensIdMap
+		local best_tbl, best_tok, best_pos, best_rem, best_d2 = nil, nil, nil, math.huge, math.huge
+		local rem_cache = {}
+		local function get_rem(name)
+			local cached = rem_cache[name]
+			if cached ~= nil then return cached end
+			const tile = buffs.GetBuffTile(name)
+			local r = -1
+			local thr = boost_thresholds[name] or 8
+			if tile and tile.TimerDur and tile.TimerStart then
+				r = tile.TimerDur - (server_now - tile.TimerStart)
+				if name == "Haste" then
+					const stacks = if type(tile.Combo) == "number" then tile.Combo else 0
+					thr = if stacks < 6 then 10 elseif stacks >= 10 then 6 else 8
+				end
+			end
+			cached = if r <= thr then r else math.huge
+			rem_cache[name] = cached
+			return cached
+		end
+		for _, tbl in { field_items.BuffToken, field_items.PriorityToken } do
+			if tbl then
+				for tok, pos in tbl do
+					const info = id_map[tok]
+					const bname = get_buff_name(tok, info)
+					if bname then
+						const rem = get_rem(bname)
+						if rem < math.huge then
+							if (ctx.IgnoreHeight or math.abs(pos.Y - origin.Y) <= 6)
+								and ae(pos, ctx.Origin, ctx.Range)
+								and not (ctx.Avoid and af(ctx.Avoid, origin, pos))
+							then
+								const dx, dz = pos.X - origin.X, pos.Z - origin.Z
+								const d2 = dx * dx + dz * dz
+								if not (info and info.End and info.End - now_c - 0.5 < math.sqrt(d2) / math.max(ws, 16)) then
+									if rem < best_rem - 0.5 or (math.abs(rem - best_rem) <= 0.5 and d2 < best_d2) then
+										best_tbl, best_tok, best_pos, best_rem, best_d2 = tbl, tok, pos, rem, d2
+									end
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+		if not best_tok then
+			return true
+		end
+		ah(best_pos, 3, best_tbl, best_tok, true, nil, true)
+		return false
+	end, true, { "NoFarm" })
+	ab.EnabledTasks.expiring_boosts = true
 end
 
 ab.Add("fuzzbombs", function(ai)
