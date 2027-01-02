@@ -51330,7 +51330,7 @@ if not y or not z or not A or not B then
 			return t(v, x)
 		end
 
-if B == "rbxassetid://2652424740" or B == "http://www.roblox.com/asset/?id=2652424740" then
+if type(B) == "string" and (string.find(B, "1874564120", 1, true) or string.find(B, "2652424740", 1, true)) then
 	local festive = ah.FestiveBlessingTokens
 	if not festive then
 		festive = {}
@@ -60131,14 +60131,36 @@ return nil
 end
 
 const function collect_festive_while_converting()
-	local festive = an.FestiveBlessingTokens
-	if not ad.convert_festive_gift or not festive then
+	if not ad.convert_festive_gift then
 		return true
 	end
-
+	local festive = an.FestiveBlessingTokens
+	if not festive then
+		festive = {}
+		an.FestiveBlessingTokens = festive
+	end
 	local root = an.Root
 	local humanoid = an.Humanoid
 	local home = d.SpawnPos.Value.Position
+	-- Also scan live workspace.Collectibles for already-spawned Festive Gift tokens.
+	local col = workspace:FindFirstChild"Collectibles"
+	if col then
+		local now_s = os.clock()
+		for _, obj in ipairs(col:GetChildren()) do
+			if obj:IsA"BasePart" and obj.Transparency < 0.95 then
+				local dec = obj:FindFirstChild"FrontDecal" or obj:FindFirstChildWhichIsA"Decal"
+				local tex = if dec and dec:IsA"Decal" then dec.Texture else ""
+				if string.find(tex, "1874564120", 1, true) or string.find(tex, "2652424740", 1, true) then
+					local hx, hz = obj.Position.X - home.X, obj.Position.Z - home.Z
+					if hx * hx + hz * hz <= 100 * 100 and math.abs(obj.Position.Y - home.Y) <= 20 then
+						if not festive[obj] then
+							festive[obj] = { Pos = obj.Position, End = now_s + 8 }
+						end
+					end
+				end
+			end
+		end
+	end
 	local moved = false
 	local started = os.clock()
 
@@ -60184,6 +60206,10 @@ const function collect_festive_while_converting()
 		moved = true
 
 		while festive[target] == token and os.clock() < deadline and not interrupted() and ad.convert_festive_gift do
+			if typeof(target) == "Instance" and (not target.Parent or target.Transparency >= 0.95) then
+				festive[target] = nil
+				break
+			end
 			local dx = token.Pos.X - root.Position.X
 			local dz = token.Pos.Z - root.Position.Z
 			local distance = dx * dx + dz * dz
