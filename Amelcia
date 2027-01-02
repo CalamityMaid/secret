@@ -63687,6 +63687,12 @@ do
 								arrived = a.av().Move(plat.Position, bname, nil, true) == true
 							end
 							if arrived then
+								-- Re-check buff right before pressing in case Pine Tree hit while walking.
+								const re_tile = buffs.GetBuffTile and buffs.GetBuffTile(boost_name)
+								const re_stacks = if re_tile then (tonumber(re_tile.Combo) or 1) else 0
+								if re_stacks >= wanted or re_stacks > stacks then
+									return true
+								end
 								if ac.Humanoid then
 									ac.Humanoid:Move(Vector3.zero, false)
 								end
