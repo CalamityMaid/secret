@@ -39184,7 +39184,6 @@ const o= {}
 
 const INTERRUPT_TASKS = {
 	vicious = true,
-	mondo = true,
 	sprouts = true,
 	puffshrooms = true,
 	meteor_hop = true,
