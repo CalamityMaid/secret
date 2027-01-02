@@ -63524,68 +63524,80 @@ do
 		end
 		return false, 0
 	end
-	const _mf_prio_s = (ab.Priorities and ab.Priorities.movetofield) or 100
-	local function _add_bmf_s(tname, tfn, tskip)
-		const rank = _mf_prio_s - 1
-		table.insert(ab.Queue, {
-			Name = tname,
-			Priority = rank,
-			FN = tfn,
-			SkipConditions = tskip,
-		})
-		ab.Priorities[tname] = rank
-		ab.EnabledTasks[tname] = true
-		table.sort(ab.Queue, function(x1, x2)
-			return (x1.Priority or 0) < (x2.Priority or 0)
-		end)
-	end
-
-	_add_bmf_s("auto_sticker_stacker", function()
-		if not settings.stacker or settings.stacker_tickets == false or not ac.Root then
-			return true
-		end
-		const now = os.clock()
-		if now < next_check then
-			return true
-		end
-		const active, rem = stack_buff_active()
-		if active then
-			next_check = now + math.clamp(rem - 10, 15, 60)
-			return true
-		end
-		const ok_c, cache = pcall(buffs.Cache)
-		const tickets = if ok_c and cache and cache.Eggs then (cache.Eggs.Ticket or 0) else 0
-		if tickets < 25 then
-			next_check = now + 60
-			return true
-		end
-		const toys = workspace:FindFirstChild"Toys"
-		const machine = toys and toys:FindFirstChild"Sticker Stack"
-		const plat = machine and (machine:FindFirstChild"Platform" or machine:FindFirstChildWhichIsA("BasePart", true))
-		local arrived = not plat or (ac.Root.Position - plat.Position).Magnitude <= 18
-		if not arrived then
-			arrived = a.av().Move(plat.Position, "Sticker Stack", nil, true) == true
-		end
-		if not arrived then
-			next_check = os.clock() + 30
-			return false
-		end
-		if ac.Humanoid then
-			ac.Humanoid:Move(Vector3.zero, false)
-		end
-		task.wait(0.2)
-		next_check = os.clock() + 30
-		const ok = pcall(function()
-			buffs.Event.StickerStackActivate("Tickets")
-		end)
-		if ok then
-			task.wait(1.5)
-			if stack_buff_active() and ac.Notify then
-				ac.Notify("Sticker Stacker", "Activated Sticker Stack (25 Tickets)")
+	const _ss_prio = 2
+	table.insert(ab.Queue, {
+		Name = "auto_sticker_stacker",
+		Priority = _ss_prio,
+		FN = function()
+			if not settings.stacker or settings.stacker_tickets == false or not ac.Root then
+				return true
 			end
+			const now = os.clock()
+			if now < next_check then
+				return true
+			end
+			const active, rem = stack_buff_active()
+			if active then
+				next_check = now + math.clamp(rem - 10, 15, 60)
+				return true
+			end
+			const ok_c, cache = pcall(buffs.Cache)
+			const tickets = if ok_c and cache and cache.Eggs then (cache.Eggs.Ticket or 0) else 0
+			if tickets < 25 then
+				next_check = now + 60
+				return true
+			end
+			const toys = workspace:FindFirstChild"Toys"
+			const machine = toys and toys:FindFirstChild"Sticker Stack"
+			const plat = machine and (machine:FindFirstChild"Platform" or machine:FindFirstChildWhichIsA("BasePart", true))
+			local arrived = not plat or (ac.Root.Position - plat.Position).Magnitude <= 18
+			if not arrived then
+				arrived = a.av().Move(plat.Position, "Sticker Stack", nil, true) == true
+			end
+			if not arrived then
+				next_check = os.clock() + 30
+				return false
+			end
+			if ac.Humanoid then
+				ac.Humanoid:Move(Vector3.zero, false)
+			end
+			task.wait(0.2)
+			next_check = os.clock() + 30
+			const ok = pcall(function()
+				buffs.Event.StickerStackActivate("Tickets")
+			end)
+			if ok then
+				task.wait(1.5)
+				if stack_buff_active() and ac.Notify then
+					ac.Notify("Sticker Stacker", "Activated Sticker Stack (25 Tickets)")
+				end
+			end
+			return false
+		end,
+		SkipConditions = { "NoField" },
+	})
+	ab.Priorities.auto_sticker_stacker = _ss_prio
+	ab.EnabledTasks.auto_sticker_stacker = true
+	table.sort(ab.Queue, function(x1, x2)
+		return (x1.Priority or 0) < (x2.Priority or 0)
+	end)
+
+	task.spawn(function()
+		while ac.Active do
+			if settings.stacker and settings.stacker_tickets ~= false and os.clock() >= next_check and not ac.Paused then
+				const active = stack_buff_active()
+				if not active then
+					const ok_c, cache = pcall(buffs.Cache)
+					const tickets = if ok_c and cache and cache.Eggs then (cache.Eggs.Ticket or 0) else 0
+					if tickets >= 25 then
+						pcall(ab.CancelTask1, "auto_sticker_stacker")
+						pcall(ab.CancelTask2, "auto_sticker_stacker")
+					end
+				end
+			end
+			task.wait(5)
 		end
-		return false
-	end, { "NoField" })
+	end)
 end
 
 do
