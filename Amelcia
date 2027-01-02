@@ -45979,6 +45979,97 @@ af("priority_tokens_open", function()
 		ac.PriorityTokens(ag)
 	end)
 
+do
+	local kb_modal = nil
+	const kb_sections = {
+		{
+			Title = "Core Stats",
+			Stats = {
+				"Convert Rate",
+				"Attack",
+				"Pollen",
+				"Blue Pollen",
+				"Red Pollen",
+				"White Pollen",
+				"Capacity",
+				"Defense",
+				"Honey From Tokens",
+			},
+		},
+		{
+			Title = "Field Pollen",
+			Stats = {
+				"Bamboo Field Pollen",
+				"Blue Flower Field Pollen",
+				"Clover Field Pollen",
+				"Dandelion Field Pollen",
+				"Mushroom Field Pollen",
+				"Pineapple Patch Pollen",
+				"Strawberry Field Pollen",
+				"Sunflower Field Pollen",
+			},
+		},
+	}
+	af("amulet_kb_open", function()
+		if kb_modal then
+			kb_modal:Destroy()
+			kb_modal = nil
+			return
+		end
+		const cfg = a.h()
+		const vis = a.aS()
+		const theme = a.aI()
+		const make_modal = a.aR()
+		const make_folder = a.a0()
+		const make_switch = a.aV()
+
+		const cur = if type(cfg.State.amulet_kb_stats) == "table" then cfg.State.amulet_kb_stats else {}
+		const modal = make_modal(ag.Screen, ag.Main, "King Beetle Amulet")
+		kb_modal = modal.Instance
+		const box = modal.Box
+		const search = box.TextBox
+
+		const rows = {}
+		const updaters = {}
+		for idx, sec in kb_sections do
+			const folder = make_folder(nil, sec.Title, box, nil, { Enabled = true })
+			folder.Instance.BackgroundColor3 = theme.ModalTabsBackColor
+			folder.Instance.LayoutOrder = idx
+			for _, name in sec.Stats do
+				const key = `amulet_kb_stats_{name}`
+				const on = cur[name] == true
+				const row = make_switch(folder.Box, name, key, on, function(_, val)
+					const next_tbl = if type(cfg.State.amulet_kb_stats) == "table" then table.clone(cfg.State.amulet_kb_stats) else {}
+					next_tbl[name] = if val then true else nil
+					cfg.Set("amulet_kb_stats", next_tbl)
+				end)
+				updaters[name] = cfg.GetUpdateEvent(key)
+				rows[row] = string.lower(name)
+			end
+		end
+
+		search:GetPropertyChangedSignal"Text":Connect(function()
+			const q = string.lower(search.Text)
+			for row, lower_name in rows do
+				vis.SetVisible(row, string.find(lower_name, q, 1, true) ~= nil, false)
+			end
+		end)
+
+		const unsub = cfg.Subscribe("amulet_kb_stats", function(tbl)
+			if type(tbl) == "table" then
+				for name, upd in updaters do
+					upd(tbl[name] == true)
+				end
+			end
+		end)
+
+		modal.Instance.Destroying:Once(function()
+			kb_modal = nil
+			unsub()
+		end)
+	end)
+end
+
 af("smiley_open", function()
 		ac.Smiley(ag)
 	end)
