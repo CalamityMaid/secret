@@ -63650,20 +63650,34 @@ do
 					if has_allowed(bname) then
 						const toy, plat = toy_ready(bname, ok_c and cache or nil)
 						if toy and plat then
-							if (ac.Root.Position - plat.Position).Magnitude > 18 then
-								a.av().Move(plat.Position, bname)
-								next_check = os.clock() + 1
+							local arrived = (ac.Root.Position - plat.Position).Magnitude <= 18
+							if not arrived then
+								arrived = a.av().Move(plat.Position, bname, nil, true) == true
+							end
+							if arrived then
+								if ac.Humanoid then
+									ac.Humanoid:Move(Vector3.zero, false)
+								end
+								task.wait(0.2)
+								last_toy_at[bname] = os.clock()
+								next_check = os.clock() + 10
+								pcall(function()
+									buffs.Button("Toys", false, a.a().LocalPlayer, toy)
+								end)
+								task.wait(0.25)
+								pcall(function()
+									const vim = game:GetService"VirtualInputManager"
+									vim:SendKeyEvent(true, Enum.KeyCode.E, false, game)
+									task.wait(0.08)
+									vim:SendKeyEvent(false, Enum.KeyCode.E, false, game)
+								end)
+								if ac.Notify then
+									ac.Notify("Field Boosts", `Activated {bname}`)
+								end
 								return false
+							else
+								last_toy_at[bname] = os.clock() - 30
 							end
-							last_toy_at[bname] = os.clock()
-							next_check = os.clock() + 10
-							pcall(function()
-								buffs.Button("Toys", false, a.a().LocalPlayer, toy)
-							end)
-							if ac.Notify then
-								ac.Notify("Field Boosts", `Activated {bname}`)
-							end
-							return false
 						end
 					end
 				end
