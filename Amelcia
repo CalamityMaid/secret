@@ -63627,6 +63627,7 @@ do
 	local last_dice_at = 0
 	local last_glitter_at = 0
 	local glitter_chain_active = false
+	local pre_dice_stacks = nil
 	local last_toy_at = {}
 	local function toy_ready(toy_name, cache)
 		const toys = workspace:FindFirstChild"Toys"
@@ -63747,9 +63748,15 @@ do
 				end
 			end
 
-			-- 3. Field Dice: after waiting 10s post-Glitter, roll every 3s until target field gains +1x (never roll at 2x+!).
+			-- 3. Field Dice: after waiting 10s post-Glitter, roll every 3s until target field gains +1x.
+			--    Never roll away a hit on the target field (if stacks increased since last dice roll, lock off immediately).
+			if pre_dice_stacks ~= nil and stacks > pre_dice_stacks then
+				glitter_chain_active = false
+				pre_dice_stacks = nil
+			end
 			if stacks >= 2 then
 				glitter_chain_active = false
+				pre_dice_stacks = nil
 			end
 			const dice_allowed_state = (stacks == 0) or (glitter_chain_active and stacks == 1)
 			const post_glitter_waited = (last_glitter_at == 0) or ((now - last_glitter_at) >= 10)
@@ -63757,11 +63764,22 @@ do
 				if (now - last_dice_at) >= 3 then
 					const dice_count = if ok_c and cache and cache.Eggs then (cache.Eggs.FieldDice or 0) else 0
 					if dice_count > 0 then
+						pre_dice_stacks = stacks
 						last_dice_at = now
 						next_check = now + 2.5
 						const ok = pcall(function()
 							buffs.Event.PlayerActivesCommand{ Name = "Field Dice" }
 						end)
+						if ok then
+							task.wait(0.8)
+							const post_tile = buffs.GetBuffTile and buffs.GetBuffTile(boost_name)
+							const post_stacks = if post_tile then (tonumber(post_tile.Combo) or 1) else 0
+							if post_stacks > stacks then
+								-- Hit target field! Lock chain off immediately so we never roll it away.
+								glitter_chain_active = false
+								pre_dice_stacks = nil
+							end
+						end
 						if ok and ac.Notify then
 							ac.Notify("Field Boosts", `Rolled Field Dice ({stacks}/{wanted})`)
 						end
