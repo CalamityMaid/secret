@@ -45985,28 +45985,28 @@ do
 		{
 			Title = "Core Stats",
 			Stats = {
-				"Convert Rate",
-				"Attack",
-				"Pollen",
-				"Blue Pollen",
-				"Red Pollen",
-				"White Pollen",
-				"Capacity",
-				"Defense",
-				"Honey From Tokens",
+				{ Name = "Convert Rate", Max = 100, Suffix = "%" },
+				{ Name = "Attack", Max = 5, Suffix = "" },
+				{ Name = "Pollen", Max = 100, Suffix = "%" },
+				{ Name = "Blue Pollen", Max = 100, Suffix = "%" },
+				{ Name = "Red Pollen", Max = 100, Suffix = "%" },
+				{ Name = "White Pollen", Max = 100, Suffix = "%" },
+				{ Name = "Capacity", Max = 100, Suffix = "%" },
+				{ Name = "Defense", Max = 50, Suffix = "%" },
+				{ Name = "Honey From Tokens", Max = 100, Suffix = "%" },
 			},
 		},
 		{
 			Title = "Field Pollen",
 			Stats = {
-				"Bamboo Field Pollen",
-				"Blue Flower Field Pollen",
-				"Clover Field Pollen",
-				"Dandelion Field Pollen",
-				"Mushroom Field Pollen",
-				"Pineapple Patch Pollen",
-				"Strawberry Field Pollen",
-				"Sunflower Field Pollen",
+				{ Name = "Bamboo Field Pollen", Max = 100, Suffix = "%" },
+				{ Name = "Blue Flower Field Pollen", Max = 100, Suffix = "%" },
+				{ Name = "Clover Field Pollen", Max = 100, Suffix = "%" },
+				{ Name = "Dandelion Field Pollen", Max = 100, Suffix = "%" },
+				{ Name = "Mushroom Field Pollen", Max = 100, Suffix = "%" },
+				{ Name = "Pineapple Patch Pollen", Max = 100, Suffix = "%" },
+				{ Name = "Strawberry Field Pollen", Max = 100, Suffix = "%" },
+				{ Name = "Sunflower Field Pollen", Max = 100, Suffix = "%" },
 			},
 		},
 	}
@@ -46017,43 +46017,54 @@ do
 			return
 		end
 		const cfg = a.h()
-		const vis = a.aS()
 		const theme = a.aI()
 		const make_modal = a.aR()
 		const make_folder = a.a0()
 		const make_switch = a.aV()
+		const make_slider = a.aT()
 
 		const cur = if type(cfg.State.amulet_kb_stats) == "table" then cfg.State.amulet_kb_stats else {}
+		const cur_mins = if type(cfg.State.amulet_kb_mins) == "table" then cfg.State.amulet_kb_mins else {}
 		const modal = make_modal(ag.Screen, ag.Main, "King Beetle Amulet")
 		kb_modal = modal.Instance
 		const box = modal.Box
-		const search = box.TextBox
+		if box:FindFirstChild"TextBox" then
+			box.TextBox:Destroy()
+		end
 
-		const rows = {}
 		const updaters = {}
 		for idx, sec in kb_sections do
 			const folder = make_folder(nil, sec.Title, box, nil, { Enabled = true })
 			folder.Instance.BackgroundColor3 = theme.ModalTabsBackColor
 			folder.Instance.LayoutOrder = idx
-			for _, name in sec.Stats do
+			for _, st in sec.Stats do
+				const name = st.Name
 				const key = `amulet_kb_stats_{name}`
+				const min_key = `amulet_kb_min_{name}`
 				const on = cur[name] == true
-				const row = make_switch(folder.Box, name, key, on, function(_, val)
+				const min_val = tonumber(cur_mins[name]) or 0
+				make_switch(folder.Box, name, key, on, function(_, val)
 					const next_tbl = if type(cfg.State.amulet_kb_stats) == "table" then table.clone(cfg.State.amulet_kb_stats) else {}
 					next_tbl[name] = if val then true else nil
 					cfg.Set("amulet_kb_stats", next_tbl)
 				end)
+				make_slider(
+					folder.Box,
+					`Min {name}{if st.Suffix ~= "" then ` ({st.Suffix})` else ""}`,
+					min_key,
+					0,
+					st.Max,
+					min_val,
+					function(_, val)
+						const next_mins = if type(cfg.State.amulet_kb_mins) == "table" then table.clone(cfg.State.amulet_kb_mins) else {}
+						next_mins[name] = if val and val > 0 then val else nil
+						cfg.Set("amulet_kb_mins", next_mins)
+					end,
+					{ Indent = true, Scale = true, Step = if st.Max <= 5 then 1 else 1 }
+				)
 				updaters[name] = cfg.GetUpdateEvent(key)
-				rows[row] = string.lower(name)
 			end
 		end
-
-		search:GetPropertyChangedSignal"Text":Connect(function()
-			const q = string.lower(search.Text)
-			for row, lower_name in rows do
-				vis.SetVisible(row, string.find(lower_name, q, 1, true) ~= nil, false)
-			end
-		end)
 
 		const unsub = cfg.Subscribe("amulet_kb_stats", function(tbl)
 			if type(tbl) == "table" then
