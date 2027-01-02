@@ -60063,7 +60063,8 @@ local cw_balloon_due = false
 
 if x then
 		const y = ae.GetBuffInfo"Balloon Blessing"
-if not y or 3600 - (s - y) <= ad.convert_balloon_at * 60 then
+		const balloon_thr = ad.convert_balloon_at * 60 + (if n then 120 else 0)
+if not y or 3600 - (s - y) <= balloon_thr then
 			if n then
 				if wreath_pending() then
 					return nil
