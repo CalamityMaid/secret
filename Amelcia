@@ -58308,10 +58308,37 @@ if r then
 		return true
 	end
 	if l == "Stockings" then
+		-- Stockings fix: ensure we're actually within activation range and retry once.
+		if ad.Root and (ad.Root.Position - m.Position).Magnitude > 14 then
+			ai.Move(m.Position, l, n, true)
+		end
+		if ad.Humanoid then
+			ad.Humanoid:Move(Vector3.zero, false)
+		end
+		task.wait(0.15)
 		-- Stockings fix: remember what was around before using the stockings.
 		stockings_before = stockings_snapshot(m.Position)
 	end
 	ag.Button("Toys", false, am, q)
+
+	if l == "Stockings" then
+		local ok_red = ap(function()
+			if ae.Cancelled then
+				return false
+			end
+			local _, u = ag.Button("Toys", true, am, q)
+			return u ~= "Red"
+		end, 1.8)
+		if not ok_red and not ae.Cancelled then
+			ag.Button("Toys", false, am, q)
+			pcall(function()
+				const vim = game:GetService"VirtualInputManager"
+				vim:SendKeyEvent(true, Enum.KeyCode.E, false, game)
+				task.wait(0.08)
+				vim:SendKeyEvent(false, Enum.KeyCode.E, false, game)
+			end)
+		end
+	end
 
 const t = ap(function()
 		if ae.Cancelled then
