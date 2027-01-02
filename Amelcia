@@ -2397,17 +2397,16 @@ while not o(u) and not (B and e.Cancelled2) do
 		const O = if y then F - L.Y else 0
 		const P = M * M + N * N
 
-		-- Speed-aware arrival: at high speed and low frame rate one frame of
-		-- travel can jump past a fixed arrival radius, so widen it to about one
-		-- frame of travel and stop instead of turning back and oscillating.
-		const slide_step = u.WalkSpeed * slide_dt
-		const slide_reach = math.max(x, slide_step * 1.2)
+		-- Speed-aware arrival: widen slightly for fast frames, but cap so a
+		-- lag spike or high speed never cuts corners around ledges/portals.
+		const slide_step = math.min(u.WalkSpeed * math.min(slide_dt, 0.05), 6)
+		const slide_reach = if z then math.max(x, slide_step * 1.15) else x
 
-if P + O * O < C then
+		if P + O * O < C then
 			return true
 		end
 
-if P + O * O < slide_reach * slide_reach or P + O * O < slide_step * slide_step then
+		if z and (P + O * O < slide_reach * slide_reach or P + O * O < slide_step * slide_step) then
 			u:Move(Vector3.zero, false)
 			return true
 		end
@@ -2449,23 +2448,25 @@ const function u(
 	w,
 	x,
 	y,
-	z
+	z,
+	radius
 )
-local A = t(v, w, x, 4, false, y, z)
+	const r = radius or 4
+	local A = t(v, w, x, r, false, y, z)
 	local B = 0
 
-for C = 1, 12 do
+	for C = 1, 12 do
 		const D = w.Position.Y
 		if A or B >= 3 or o(v) or x.Y < D + 3 then
 			break
 		end
 
-p()
-		A = t(v, w, x, 4, false, y, z)
+		p()
+		A = t(v, w, x, r, false, y, z)
 		B = if w.Position.Y > D + 1 then 0 else B + 1
 	end
 
-return A
+	return A
 end
 
 return {
@@ -38853,8 +38854,12 @@ if V > 16 or math.abs(U - T.Y) > 2 then
 				end
 			end
 
-const V = M[P + 1]
-			if not p(I, J, T, V and V.Position, U) then
+			const V = M[P + 1]
+			const nextIsSpecial = V ~= nil and V.Label ~= "" and V.Label ~= "Jump" and V.Label ~= "Jump1"
+			const nextPos = if V and not nextIsSpecial then V.Position else nil
+			const isPortalNext = V ~= nil and (V.Label == "BluePortal" or V.Label == "RedPortal")
+			const wpRadius = if isPortalNext then 2.5 elseif nextIsSpecial then 3 else 4
+			if not p(I, J, T, nextPos, U, wpRadius) then
 				O = false
 				break
 			end
