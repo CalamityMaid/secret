@@ -58363,7 +58363,7 @@ if l then
 
 const m= {
 		NoFarm = true,
-		LootOnly = j ~= "Honey Wreath",
+		LootOnly = j ~= "Honey Wreath" and j ~= "Wind Shrine",
 		LootTreats = j ~= "Snow Machine" and j ~= "Honeystorm",
 
 SkipMask = true,
