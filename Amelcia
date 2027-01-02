@@ -63452,32 +63452,20 @@ do
 	local buffs = a.d()
 	local next_check = 0
 	local function stack_buff_active()
-		for _, bname in { "Sticker Stack", "Sticker Stack Boost", "Stack Boost" } do
-			const tile = buffs.GetBuffTile and buffs.GetBuffTile(bname)
-			if tile then
-				if tile.TimerDur and tile.TimerStart then
-					const rem = tile.TimerDur - (workspace:GetServerTimeNow() - tile.TimerStart)
+		const ok_s, ssm = pcall(function()
+			return require(a.a().ReplicatedStorage.StickerStack)
+		end)
+		if ok_s and ssm and ssm.GetStackData then
+			const ok_c, cache = pcall(buffs.Cache)
+			if ok_c and cache then
+				const ok_d, sd = pcall(ssm.GetStackData, cache)
+				if ok_d and type(sd) == "table" and type(sd.LastActivateTime) == "number" and sd.LastActivateTime > 0 then
+					const n_ids = if type(sd.IDs) == "table" then #sd.IDs else 0
+					const dur = math.min(3600, 900 + 10 * n_ids)
+					const rem = (sd.LastActivateTime + dur) - workspace:GetServerTimeNow()
 					if rem > 15 then
 						return true, rem
 					end
-				else
-					return true, 30
-				end
-			end
-			const started = buffs.GetBuffInfo and buffs.GetBuffInfo(bname)
-			if started then
-				return true, 30
-			end
-		end
-		const toys = workspace:FindFirstChild"Toys"
-		const machine = toys and toys:FindFirstChild"Sticker Stack"
-		const clock_lbl = machine and machine:FindFirstChild("ClockTextLabel", true)
-		if clock_lbl and clock_lbl:IsA"TextLabel" and clock_lbl.Text ~= "" then
-			const m, s = string.match(clock_lbl.Text, "(%d+):(%d+)")
-			if m and s then
-				const total = (tonumber(m) or 0) * 60 + (tonumber(s) or 0)
-				if total > 15 then
-					return true, total
 				end
 			end
 		end
@@ -63518,15 +63506,7 @@ do
 			next_check = now + 60
 			return true
 		end
-		const toys = workspace:FindFirstChild"Toys"
-		const machine = toys and toys:FindFirstChild"Sticker Stack"
-		const plat = machine and (machine:FindFirstChild"Platform" or machine:FindFirstChildWhichIsA("BasePart", true))
-		if plat and (ac.Root.Position - plat.Position).Magnitude > 20 then
-			a.av().Move(plat.Position, "Sticker Stack")
-			next_check = os.clock() + 1
-			return false
-		end
-		next_check = os.clock() + 15
+		next_check = now + 30
 		const ok = pcall(function()
 			buffs.Event.StickerStackActivate("Tickets")
 		end)
@@ -63536,7 +63516,7 @@ do
 				ac.Notify("Sticker Stacker", "Activated Sticker Stack (25 Tickets)")
 			end
 		end
-		return false
+		return true
 	end, { "NoField" })
 end
 
