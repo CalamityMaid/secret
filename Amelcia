@@ -39175,7 +39175,7 @@ const INTERRUPT_TASKS = {
 }
 
 const function can_run_interrupt()
-	if b.gather_interrupt ~= false then
+	if b.gather_interrupt == true then
 		return true
 	end
 	if os.clock() < (c.PostConvertUntil or 0) then
@@ -46065,7 +46065,7 @@ return ab.Tab("Farming", "rbxassetid://10723407389", {
 				Values = ac.List,
 			}),
 			ab.Switch("Autofarm", "autofarm", false),
-			ab.Switch("Gather Interrupt", "gather_interrupt", true, {
+			ab.Switch("Gather Interrupt", "gather_interrupt", false, {
 				Tooltip = "When unchecked, stays in the field and waits until after converting at the hive before leaving for Toys, Planters, Quests, Sprouts, Puffshrooms, Meteor, Mondo, or Vicious",
 			}),
 		}, { Enabled = true }),
