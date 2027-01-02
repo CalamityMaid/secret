@@ -53621,9 +53621,17 @@ const function get_nectars(): { [string]: number }
 	return out
 end
 
+local mondo_hour_key = ""
+local mondo_hour_peak: { [string]: any }? = nil
+
 const function get_sidebar_buffs(): { [string]: any }
 	const out: { [string]: any } = {}
 	const now = workspace:GetServerTimeNow()
+	const hk = os.date("%Y-%m-%d_%H")
+	if hk ~= mondo_hour_key then
+		mondo_hour_key = hk
+		mondo_hour_peak = nil
+	end
 	const tracked = {
 		{ key = "wc", name = "Wealth Clock" },
 		{ key = "bb", name = "Balloon Blessing" },
@@ -53647,9 +53655,19 @@ const function get_sidebar_buffs(): { [string]: any }
 					const left = math.max(0, tile.TimerDur - (now - tile.TimerStart))
 					entry.pct = math.floor(math.clamp((left / tile.TimerDur) * 100, 0, 100))
 				end
+				if item.key == "mondo" then
+					const c_val = tonumber(entry.c) or 0
+					const p_val = if mondo_hour_peak then (tonumber(mondo_hour_peak.c) or 0) else 0
+					if c_val >= p_val then
+						mondo_hour_peak = entry
+					end
+				end
 				out[item.key] = entry
 			end
 		end)
+	end
+	if not out.mondo and mondo_hour_peak then
+		out.mondo = mondo_hour_peak
 	end
 	return out
 end
