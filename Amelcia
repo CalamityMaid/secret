@@ -63746,8 +63746,8 @@ do
 				if glitter_ok then
 					const now_s = workspace:GetServerTimeNow()
 					const last_srv = ok_c and cache and cache.PlayerActiveTimes and cache.PlayerActiveTimes.Glitter
-					const glitter_cd_ready = (not last_srv or (now_s - last_srv) >= 900)
-						and (last_glitter_at == 0 or (now - last_glitter_at) >= 900)
+					const glitter_cd_ready = (not last_srv or (now_s - last_srv) >= 905)
+						and (last_glitter_at == 0 or (now - last_glitter_at) >= 905)
 					const glitter_count = if ok_c and cache and cache.Eggs then (cache.Eggs.Glitter or 0) else 0
 					if glitter_cd_ready and glitter_count > 0 then
 						last_glitter_at = now
@@ -63792,8 +63792,8 @@ do
 				const ok_c, cache = pcall(buffs.Cache)
 				const last_srv = ok_c and cache and cache.PlayerActiveTimes and cache.PlayerActiveTimes.Glitter
 				const glitter_ready = has_allowed("Glitter")
-					and (not last_srv or (now_s - last_srv) >= 900)
-					and (last_glitter_at == 0 or (now_c - last_glitter_at) >= 900)
+					and (not last_srv or (now_s - last_srv) >= 905)
+					and (last_glitter_at == 0 or (now_c - last_glitter_at) >= 905)
 					and (if ok_c and cache and cache.Eggs then (cache.Eggs.Glitter or 0) else 0) > 0
 				const dice_ready = has_allowed("Field Dice")
 					and (now_c - last_dice_at) >= 12
