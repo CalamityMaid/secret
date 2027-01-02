@@ -63713,11 +63713,35 @@ do
 				end
 			end
 
-			-- 2. Glitter: refresh/extend when <=90s left, or bump stack up to wanted.
+			-- 2. Field Dice: roll cheap dice first when below wanted and allowed.
+			if ac.FieldName == field and has_allowed("Field Dice") and stacks < wanted then
+				const dice_ok = if settings.boosters_required
+					then (stacks > 0)
+					else true
+				if dice_ok and (now - last_dice_at) >= 12 then
+					const dice_count = if ok_c and cache and cache.Eggs then (cache.Eggs.FieldDice or 0) else 0
+					if dice_count > 0 then
+						last_dice_at = now
+						next_check = now + 5
+						const ok = pcall(function()
+							buffs.Event.PlayerActivesCommand{ Name = "Field Dice" }
+						end)
+						if ok and ac.Notify then
+							ac.Notify("Field Boosts", `Rolled Field Dice ({stacks}/{wanted})`)
+						end
+						return true
+					end
+				end
+			end
+
+			-- 3. Glitter: refresh/extend when <=90s left (or bump up to wanted if Field Dice is disabled/empty).
 			if ac.FieldName == field and has_allowed("Glitter") then
+				const has_dice = has_allowed("Field Dice")
+					and (if ok_c and cache and cache.Eggs then (cache.Eggs.FieldDice or 0) else 0) > 0
+				const need_bump = stacks < wanted and not has_dice
 				const glitter_ok = if settings.boosters_required
-					then (stacks > 0 and ((rem > 0 and rem <= 90) or stacks < wanted))
-					else (stacks <= 0 or (rem > 0 and rem <= 90) or stacks < wanted)
+					then (stacks > 0 and ((rem > 0 and rem <= 90) or need_bump))
+					else (stacks <= 0 or (rem > 0 and rem <= 90) or need_bump)
 				if glitter_ok then
 					const glitter_count = if ok_c and cache and cache.Eggs then (cache.Eggs.Glitter or 0) else 0
 					if glitter_count > 0 then
@@ -63727,27 +63751,6 @@ do
 						end)
 						if ok and ac.Notify then
 							ac.Notify("Field Boosts", `Used Glitter in {field}`)
-						end
-						return true
-					end
-				end
-			end
-
-			-- 3. Field Dice: roll when below wanted and allowed.
-			if ac.FieldName == field and has_allowed("Field Dice") and stacks < wanted then
-				const dice_ok = if settings.boosters_required
-					then (stacks > 0)
-					else true
-				if dice_ok and (now - last_dice_at) >= 12 then
-					const dice_count = if ok_c and cache and cache.Eggs then (cache.Eggs.FieldDice or 0) else 0
-					if dice_count > 0 then
-						last_dice_at = now
-						next_check = now + 10
-						const ok = pcall(function()
-							buffs.Event.PlayerActivesCommand{ Name = "Field Dice" }
-						end)
-						if ok and ac.Notify then
-							ac.Notify("Field Boosts", `Rolled Field Dice ({stacks}/{wanted})`)
 						end
 						return true
 					end
