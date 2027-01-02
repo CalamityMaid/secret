@@ -63683,11 +63683,11 @@ do
 				end
 			end
 
-			-- 2. Glitter: refresh/extend when in the target field.
+			-- 2. Glitter: refresh/extend when <=90s left, or bump stack up to wanted.
 			if ac.FieldName == field and has_allowed("Glitter") then
 				const glitter_ok = if settings.boosters_required
-					then (stacks > 0 and rem > 0 and rem <= 90)
-					else (stacks <= 0 or (rem > 0 and rem <= 90))
+					then (stacks > 0 and ((rem > 0 and rem <= 90) or stacks < wanted))
+					else (stacks <= 0 or (rem > 0 and rem <= 90) or stacks < wanted)
 				if glitter_ok then
 					const glitter_count = if ok_c and cache and cache.Eggs then (cache.Eggs.Glitter or 0) else 0
 					if glitter_count > 0 then
